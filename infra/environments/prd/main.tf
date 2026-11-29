@@ -134,7 +134,7 @@ resource "aws_iam_role_policy" "lambda_bedrock" {
         "bedrock:InvokeModel"
       ]
       Resource = [
-        "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0"
+        "arn:aws:bedrock:us-west-2::foundation-model/amazon.nova-micro-v1:0"
       ]
     }]
   })
@@ -152,7 +152,7 @@ resource "aws_lambda_function" "api" {
   function_name    = "rsspresso-api-prd"
   role            = aws_iam_role.lambda_exec.arn
   handler         = "dist/index.handler"
-  runtime         = "nodejs20.x"
+  runtime         = "nodejs22.x"
   timeout         = 30
   memory_size     = 512
   

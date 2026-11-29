@@ -9,7 +9,7 @@ import { DynamoDBDocumentClient, PutCommand, QueryCommand } from '@aws-sdk/lib-d
 import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 
 const dynamodb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
-const bedrock = new BedrockRuntimeClient({ region: 'us-east-1' });
+const bedrock = new BedrockRuntimeClient({ region: 'us-west-2' }); // Oregon region (Bedrock available)
 const TABLE_NAME = process.env.DYNAMODB_TABLE || 'rsspresso-prd';
 
 // Rate limit: 10 requests per IP per hour
@@ -81,23 +81,28 @@ async function searchCatalog(topic: string, limit = 5): Promise<any[]> {
 }
 
 /**
- * Call Bedrock Claude for chat
+ * Call Bedrock Amazon Nova for chat
  */
 async function callBedrock(userMessage: string, systemPrompt: string): Promise<string> {
   const payload = {
-    anthropic_version: 'bedrock-2023-05-31',
-    max_tokens: 1024,
-    system: systemPrompt,
     messages: [
       {
         role: 'user',
-        content: userMessage,
+        content: [
+          {
+            text: systemPrompt + '\n\n' + userMessage,
+          },
+        ],
       },
     ],
+    inferenceConfig: {
+      maxTokens: 512,
+      temperature: 0.7,
+    },
   };
   
   const command = new InvokeModelCommand({
-    modelId: 'anthropic.claude-3-haiku-20240307-v1:0', // Cheapest model
+    modelId: 'amazon.nova-micro-v1:0', // Amazon Nova Micro (free tier)
     contentType: 'application/json',
     accept: 'application/json',
     body: JSON.stringify(payload),
@@ -106,7 +111,7 @@ async function callBedrock(userMessage: string, systemPrompt: string): Promise<s
   const response = await bedrock.send(command);
   const responseBody = JSON.parse(new TextDecoder().decode(response.body));
   
-  return responseBody.content[0].text;
+  return responseBody.output.message.content[0].text.trim();
 }
 
 /**
