@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>rsspresso Bot Information</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="logo">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="20" cy="20" r="18" stroke="#D4A373" stroke-width="2" fill="#FEFAE0"/>
+          <path d="M12 20h16M20 12v16" stroke="#FF6B35" stroke-width="2"/>
+          <circle cx="16" cy="24" r="2" fill="#D4A373"/>
+        </svg>
+        <h1>rsspresso</h1>
+      </div>
+      <nav>
+        <a href="/">Home</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section style="padding: 4rem 1rem;">
+      <div class="container" style="max-width: 800px;">
+        <h1>Bot Information</h1>
+        
+        <h2>About rsspresso Crawler</h2>
+        <p>
+          The rsspresso bot fetches RSS and Atom feeds to provide up-to-date content
+          to AI agents and their users. We respect websites and follow best practices
+          for responsible crawling.
+        </p>
+
+        <h2>User-Agent</h2>
+        <pre><code>rsspresso/1.0 (+https://rsspresso.kumagaias.com/bot)</code></pre>
+
+        <h2>What We Do</h2>
+        <ul>
+          <li>Fetch publicly available RSS and Atom feeds</li>
+          <li>Store only metadata: title, link, summary, and publication date</li>
+          <li>Respect robots.txt directives</li>
+          <li>Use conditional fetching (ETag, Last-Modified) to minimize requests</li>
+          <li>Rate limit requests to avoid overloading servers</li>
+          <li>Provide SSRF protection to prevent abuse</li>
+        </ul>
+
+        <h2>What We Don't Do</h2>
+        <ul>
+          <li>We do NOT store or redistribute full article content</li>
+          <li>We do NOT bypass paywalls or access restrictions</li>
+          <li>We do NOT scrape content without site owner consent (except public RSS feeds)</li>
+          <li>We do NOT generate RSS for sites without DNS ownership verification</li>
+        </ul>
+
+        <h2>How to Block Our Bot</h2>
+        <p>If you want to prevent rsspresso from accessing your feeds, add this to your robots.txt:</p>
+        <pre><code>User-agent: rsspresso
+Disallow: /</code></pre>
+
+        <h2>How to Remove Your Feed</h2>
+        <p>
+          If your feed is in our catalog and you want it removed, please contact us at:
+          <a href="mailto:abuse@rsspresso.kumagaias.com">abuse@rsspresso.kumagaias.com</a>
+        </p>
+        <p>
+          We will process removal requests within 48 hours.
+        </p>
+
+        <h2>Generated Feeds (Owner Consent Required)</h2>
+        <p>
+          rsspresso can generate RSS feeds for websites that don't have one, but ONLY
+          after the site owner verifies ownership via DNS TXT record. We do not generate
+          feeds for third-party sites without consent.
+        </p>
+        <p>
+          If you see a generated feed for your domain that you didn't authorize,
+          please contact us immediately.
+        </p>
+
+        <h2>Contact</h2>
+        <ul>
+          <li><strong>Abuse/Takedown:</strong> <a href="mailto:abuse@rsspresso.kumagaias.com">abuse@rsspresso.kumagaias.com</a></li>
+          <li><strong>GitHub:</strong> <a href="https://github.com/yourusername/rsspresso" target="_blank">github.com/yourusername/rsspresso</a></li>
+          <li><strong>Project:</strong> Kiroween Hackathon 2026 (Resurrection Category)</li>
+        </ul>
+
+        <h2>Privacy</h2>
+        <p>
+          We collect minimal data:
+        </p>
+        <ul>
+          <li>API keys (hashed with bcrypt)</li>
+          <li>User interests (keywords for filtering)</li>
+          <li>Subscription lists (which feeds you follow)</li>
+          <li>Feed metadata (public information from feeds)</li>
+        </ul>
+        <p>
+          We do NOT collect:
+        </p>
+        <ul>
+          <li>Email addresses</li>
+          <li>Personal information</li>
+          <li>Browsing history</li>
+          <li>IP addresses (except for rate limiting during key generation)</li>
+        </ul>
+
+        <h2>Open Source</h2>
+        <p>
+          rsspresso is open source under the MIT License. You can review our code,
+          submit issues, or contribute on GitHub.
+        </p>
+
+        <a href="/" class="cta-button">Back to Home</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>&copy; 2026 rsspresso - MIT License</p>
+      <nav class="footer-nav">
+        <a href="https://github.com/yourusername/rsspresso" target="_blank">GitHub</a>
+        <a href="/bot.html">Bot Info</a>
+        <a href="mailto:abuse@rsspresso.kumagaias.com">Report Abuse</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

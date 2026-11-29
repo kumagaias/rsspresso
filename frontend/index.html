@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="An espresso for dying RSS - Revive, discover, and read RSS feeds with AI agents">
+  <title>rsspresso - An espresso for dying RSS</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="logo">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="20" cy="20" r="18" stroke="#D4A373" stroke-width="2" fill="#FEFAE0"/>
+          <path d="M12 20h16M20 12v16" stroke="#FF6B35" stroke-width="2"/>
+          <circle cx="16" cy="24" r="2" fill="#D4A373"/>
+        </svg>
+        <h1>rsspresso</h1>
+      </div>
+      <nav>
+        <a href="#setup">Setup</a>
+        <a href="#catalog">Catalog</a>
+        <a href="#graveyard">Graveyard</a>
+        <button id="lang-toggle" class="lang-btn" aria-label="Toggle language">EN</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section id="hero" class="hero">
+      <div class="container">
+        <h2 class="hero-title">An espresso for dying RSS ☕</h2>
+        <p class="hero-subtitle">Revive, discover, and read RSS feeds with AI agents</p>
+        <div class="hero-features">
+          <div class="feature">
+            <span class="feature-icon">🔍</span>
+            <span>Discover Feeds</span>
+          </div>
+          <div class="feature">
+            <span class="feature-icon">🪦➡️✨</span>
+            <span>Resurrect Dead Feeds</span>
+          </div>
+          <div class="feature">
+            <span class="feature-icon">🤖</span>
+            <span>AI Agent Integration</span>
+          </div>
+        </div>
+        <a href="#setup" class="cta-button">Get Started</a>
+      </div>
+    </section>
+
+    <section id="setup" class="setup">
+      <div class="container">
+        <h2>Setup MCP</h2>
+        <div class="setup-steps">
+          <div class="step">
+            <div class="step-number">1</div>
+            <h3>Generate API Key</h3>
+            <button id="generate-key" class="button">Generate Key</button>
+            <div id="key-display" class="key-display hidden">
+              <p class="key-warning">⚠️ Store this key safely - it won't be shown again!</p>
+              <div class="key-container">
+                <code id="api-key" class="api-key"></code>
+                <button id="copy-key" class="button-small" aria-label="Copy key">📋 Copy</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="step-number">2</div>
+            <h3>Add to Kiro</h3>
+            <p>Add this to <code>~/.kiro/settings/mcp.json</code>:</p>
+            <pre><code id="kiro-config">{
+  "mcpServers": {
+    "rsspresso": {
+      "url": "https://api.rsspresso.kumagaias.com/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_API_KEY"
+      }
+    }
+  }
+}</code></pre>
+            <button id="copy-kiro" class="button-small">📋 Copy Config</button>
+          </div>
+
+          <div class="step">
+            <div class="step-number">3</div>
+            <h3>Try It!</h3>
+            <p>Ask Kiro:</p>
+            <div class="prompts">
+              <div class="prompt">"Find RSS feeds about Rust programming"</div>
+              <div class="prompt">"What's new in my subscriptions?"</div>
+              <div class="prompt">"Check if my favorite blog is still updating"</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="how-it-works">
+      <div class="container">
+        <h2>How It Works</h2>
+        <div class="flow">
+          <div class="flow-step">
+            <div class="flow-icon">🔍</div>
+            <h3>Discover</h3>
+            <p>Find RSS feeds from any website URL</p>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="flow-icon">📚</div>
+            <h3>Read</h3>
+            <p>Get filtered articles matching your interests</p>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="flow-icon">🪦➡️✨</div>
+            <h3>Resurrect</h3>
+            <p>Auto-recover moved or stopped feeds</p>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="flow-icon">🔐</div>
+            <h3>Generate</h3>
+            <p>Create RSS for your verified domain</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="catalog" class="catalog">
+      <div class="container">
+        <h2>Feed Catalog</h2>
+        <p class="section-subtitle">Community-grown collection of verified RSS feeds</p>
+        
+        <div class="filters">
+          <select id="topic-filter" class="filter-select">
+            <option value="">All Topics</option>
+            <option value="programming">Programming</option>
+            <option value="javascript">JavaScript</option>
+            <option value="python">Python</option>
+            <option value="rust">Rust</option>
+            <option value="ai">AI & ML</option>
+            <option value="web">Web Development</option>
+            <option value="mobile">Mobile</option>
+            <option value="devops">DevOps</option>
+            <option value="design">Design</option>
+          </select>
+          <select id="lang-filter" class="filter-select">
+            <option value="">All Languages</option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+            <option value="zh">中文</option>
+            <option value="ko">한국어</option>
+          </select>
+        </div>
+
+        <div id="catalog-list" class="feed-grid">
+          <div class="loading">Loading catalog...</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="graveyard" class="graveyard">
+      <div class="container">
+        <h2>Graveyard 🪦</h2>
+        <p class="section-subtitle">Tracking dead feeds and resurrection attempts</p>
+        
+        <div class="stats">
+          <div class="stat-card">
+            <div class="stat-number" id="dead-count">0</div>
+            <div class="stat-label">Dead Feeds</div>
+          </div>
+          <div class="stat-card success">
+            <div class="stat-number" id="revived-count">0</div>
+            <div class="stat-label">Resurrected</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number" id="resurrection-rate">0%</div>
+            <div class="stat-label">Success Rate</div>
+          </div>
+        </div>
+
+        <div id="graveyard-list" class="feed-grid">
+          <div class="loading">Loading graveyard...</div>
+        </div>
+
+        <div class="owner-cta">
+          <h3>Site Owner?</h3>
+          <p>Verify DNS ownership to resurrect your feed with a new URL</p>
+          <p class="cta-detail">Use the <code>request_domain_verification</code> and <code>verify_domain</code> tools through Kiro</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>&copy; 2026 rsspresso - MIT License</p>
+      <nav class="footer-nav">
+        <a href="https://github.com/yourusername/rsspresso" target="_blank">GitHub</a>
+        <a href="/bot.html">Bot Info</a>
+        <a href="mailto:abuse@rsspresso.kumagaias.com">Report Abuse</a>
+        <a href="https://kiroween.devpost.com/" target="_blank">Kiroween 2026</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
