@@ -2,13 +2,11 @@
  * rsspresso Lambda Function
  * 
  * Handles:
- * - MCP Streamable HTTP endpoint (/mcp)
+ * - MCP JSON-RPC endpoint (/mcp)
  * - Public APIs (/v1/*)
  */
 
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { authenticate, createUser } from './lib/auth.js';
 import {
   handleDiscoverFeeds,
@@ -39,203 +37,151 @@ const CORS_HEADERS = {
 };
 
 /**
- * Create MCP server instance
+ * MCP Tool definitions
  */
-function createMCPServer(userId: string): Server {
-  const server = new Server(
-    {
-      name: 'rsspresso',
-      version: '1.0.0',
+const MCP_TOOLS = [
+  {
+    name: 'search_catalog',
+    description: 'Search the rsspresso feed catalog by topic and language. Call this BEFORE web search to find existing verified feeds.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: { type: 'string', description: 'Topic to search (e.g., "programming", "rust", "ai")' },
+        lang: { type: 'string', description: 'Language code (e.g., "en", "ja")' },
+        limit: { type: 'number', description: 'Maximum results' },
+      },
     },
-    {
-      capabilities: {
-        tools: {},
+  },
+  {
+    name: 'discover_feeds',
+    description: 'Discover RSS/Atom feeds from a website URL. Checks HTML links, common paths, and sitemaps.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Website URL to search for feeds' },
       },
-    }
-  );
+      required: ['url'],
+    },
+  },
+  {
+    name: 'submit_feed',
+    description: 'Submit a validated feed to the public catalog. Auto-detects language and topics.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Feed URL' },
+        topics: { type: 'array', items: { type: 'string' }, description: 'Topics (optional)' },
+      },
+      required: ['url'],
+    },
+  },
+  {
+    name: 'subscribe',
+    description: 'Subscribe to a feed (by ID or URL)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        feed_id_or_url: { type: 'string', description: 'Feed ID or URL' },
+      },
+      required: ['feed_id_or_url'],
+    },
+  },
+  {
+    name: 'unsubscribe',
+    description: 'Unsubscribe from a feed',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        feed_id_or_url: { type: 'string', description: 'Feed ID or URL' },
+      },
+      required: ['feed_id_or_url'],
+    },
+  },
+  {
+    name: 'list_subscriptions',
+    description: 'List all subscribed feeds with their health status',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'set_interests',
+    description: 'Set interest keywords for filtering articles',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Interest keywords' },
+      },
+      required: ['keywords'],
+    },
+  },
+  {
+    name: 'get_interests',
+    description: 'Get current interest keywords',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'get_digest',
+    description: 'Get filtered unread articles matching your interests. Each article includes reason-why explanation.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        since: { type: 'number', description: 'Unix timestamp to filter articles after' },
+        limit: { type: 'number', description: 'Maximum articles' },
+        budget_tokens: { type: 'number', description: 'Token budget for response' },
+      },
+    },
+  },
+  {
+    name: 'report_feed',
+    description: 'Report a feed for abuse or spam',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        feed_id: { type: 'string', description: 'Feed ID' },
+        reason: { type: 'string', description: 'Reason for report' },
+      },
+      required: ['feed_id', 'reason'],
+    },
+  },
+];
 
-  // Define tools
-  server.setRequestHandler('tools/list', async () => ({
-    tools: [
-      {
-        name: 'search_catalog',
-        description: 'Search the rsspresso feed catalog by topic and language. Call this BEFORE web search to find existing verified feeds.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            topic: { type: 'string', description: 'Topic to search (e.g., "programming", "rust", "ai")' },
-            lang: { type: 'string', description: 'Language code (e.g., "en", "ja")' },
-            limit: { type: 'number', description: 'Maximum results', default: 20 },
-          },
-        },
-      },
-      {
-        name: 'discover_feeds',
-        description: 'Discover RSS/Atom feeds from a website URL. Checks HTML links, common paths, and sitemaps.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            url: { type: 'string', description: 'Website URL to search for feeds' },
-          },
-          required: ['url'],
-        },
-      },
-      {
-        name: 'submit_feed',
-        description: 'Submit a validated feed to the public catalog. Auto-detects language and topics.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            url: { type: 'string', description: 'Feed URL' },
-            topics: { type: 'array', items: { type: 'string' }, description: 'Topics (optional, auto-detected if empty)' },
-          },
-          required: ['url'],
-        },
-      },
-      {
-        name: 'subscribe',
-        description: 'Subscribe to a feed (by ID or URL)',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            feed_id_or_url: { type: 'string', description: 'Feed ID or URL' },
-          },
-          required: ['feed_id_or_url'],
-        },
-      },
-      {
-        name: 'unsubscribe',
-        description: 'Unsubscribe from a feed',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            feed_id_or_url: { type: 'string', description: 'Feed ID or URL' },
-          },
-          required: ['feed_id_or_url'],
-        },
-      },
-      {
-        name: 'list_subscriptions',
-        description: 'List all subscribed feeds with their health status',
-        inputSchema: {
-          type: 'object',
-          properties: {},
-        },
-      },
-      {
-        name: 'set_interests',
-        description: 'Set interest keywords for filtering articles',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            keywords: { type: 'array', items: { type: 'string' }, description: 'Interest keywords' },
-          },
-          required: ['keywords'],
-        },
-      },
-      {
-        name: 'get_interests',
-        description: 'Get current interest keywords',
-        inputSchema: {
-          type: 'object',
-          properties: {},
-        },
-      },
-      {
-        name: 'get_digest',
-        description: 'Get filtered unread articles matching your interests. Each article includes reason-why explanation. Respects token budget.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            since: { type: 'number', description: 'Unix timestamp to filter articles after (optional)' },
-            limit: { type: 'number', description: 'Maximum articles', default: 20 },
-            budget_tokens: { type: 'number', description: 'Token budget for response', default: 2000 },
-          },
-        },
-      },
-      {
-        name: 'report_feed',
-        description: 'Report a feed for abuse or spam',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            feed_id: { type: 'string', description: 'Feed ID' },
-            reason: { type: 'string', description: 'Reason for report' },
-          },
-          required: ['feed_id', 'reason'],
-        },
-      },
-    ],
-  }));
-
-  // Handle tool calls
-  server.setRequestHandler('tools/call', async (request) => {
-    const { name, arguments: args } = request.params as any;
-
-    try {
-      let result: any;
-
-      switch (name) {
-        case 'search_catalog':
-          result = await handleSearchCatalog(args.topic, args.lang, args.limit);
-          break;
-        case 'discover_feeds':
-          result = await handleDiscoverFeeds(args.url, userId);
-          break;
-        case 'submit_feed':
-          result = await handleSubmitFeed(args.url, args.topics || [], userId);
-          break;
-        case 'subscribe':
-          result = await handleSubscribe(args.feed_id_or_url, userId);
-          break;
-        case 'unsubscribe':
-          result = await handleUnsubscribe(args.feed_id_or_url, userId);
-          break;
-        case 'list_subscriptions':
-          result = await handleListSubscriptions(userId);
-          break;
-        case 'set_interests':
-          result = await handleSetInterests(userId, args.keywords);
-          break;
-        case 'get_interests':
-          result = await handleGetInterests(userId);
-          break;
-        case 'get_digest':
-          result = await handleGetDigest(userId, {
-            since: args.since,
-            limit: args.limit,
-            budget_tokens: args.budget_tokens,
-          });
-          break;
-        case 'report_feed':
-          result = await handleReportFeed(args.feed_id, args.reason, userId);
-          break;
-        default:
-          throw new Error(`Unknown tool: ${name}`);
-      }
-
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(result, null, 2),
-          },
-        ],
-      };
-    } catch (error: any) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Error: ${error.message}`,
-          },
-        ],
-        isError: true,
-      };
-    }
-  });
-
-  return server;
+/**
+ * Handle MCP tool call
+ */
+async function handleToolCall(toolName: string, args: any, userId: string): Promise<any> {
+  switch (toolName) {
+    case 'search_catalog':
+      return await handleSearchCatalog(args.topic, args.lang, args.limit || 20);
+    case 'discover_feeds':
+      return await handleDiscoverFeeds(args.url, userId);
+    case 'submit_feed':
+      return await handleSubmitFeed(args.url, args.topics || [], userId);
+    case 'subscribe':
+      return await handleSubscribe(args.feed_id_or_url, userId);
+    case 'unsubscribe':
+      return await handleUnsubscribe(args.feed_id_or_url, userId);
+    case 'list_subscriptions':
+      return await handleListSubscriptions(userId);
+    case 'set_interests':
+      return await handleSetInterests(userId, args.keywords);
+    case 'get_interests':
+      return await handleGetInterests(userId);
+    case 'get_digest':
+      return await handleGetDigest(userId, {
+        since: args.since,
+        limit: args.limit || 20,
+        budget_tokens: args.budget_tokens || 2000,
+      });
+    case 'report_feed':
+      return await handleReportFeed(args.feed_id, args.reason, userId);
+    default:
+      throw new Error(`Unknown tool: ${toolName}`);
+  }
 }
 
 /**
@@ -265,19 +211,11 @@ async function handleMCP(
     };
   }
 
-  // Create MCP server for this user
-  const server = createMCPServer(userId);
-
-  // Handle SSE transport (Streamable HTTP)
-  // This is a simplified implementation - full SSE would need streaming response
   const body = event.body ? JSON.parse(event.body) : {};
 
   try {
-    // For simplicity, handle as regular JSON-RPC
-    // Real SSE transport would use event streams
-    // Manually route the request based on JSON-RPC method
+    // Handle JSON-RPC methods
     if (body.method === 'tools/list') {
-      const tools = await server['_requestHandlers'].get('tools/list')?.(body);
       return {
         statusCode: 200,
         headers: {
@@ -287,34 +225,67 @@ async function handleMCP(
         body: JSON.stringify({
           jsonrpc: '2.0',
           id: body.id,
-          result: tools,
+          result: { tools: MCP_TOOLS },
         }),
       };
-    } else if (body.method === 'tools/call') {
-      const result = await server['_requestHandlers'].get('tools/call')?.(body);
-      return {
-        statusCode: 200,
-        headers: {
-          ...CORS_HEADERS,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: body.id,
-          result,
-        }),
-      };
-    } else {
-      throw new Error(`Unknown method: ${body.method}`);
     }
+
+    if (body.method === 'tools/call') {
+      const { name, arguments: args } = body.params || {};
+      const result = await handleToolCall(name, args || {}, userId);
+
+      return {
+        statusCode: 200,
+        headers: {
+          ...CORS_HEADERS,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: body.id,
+          result: {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(result, null, 2),
+              },
+            ],
+          },
+        }),
+      };
+    }
+
+    if (body.method === 'initialize') {
+      return {
+        statusCode: 200,
+        headers: {
+          ...CORS_HEADERS,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: body.id,
+          result: {
+            protocolVersion: '2024-11-05',
+            capabilities: { tools: {} },
+            serverInfo: {
+              name: 'rsspresso',
+              version: '1.0.0',
+            },
+          },
+        }),
+      };
+    }
+
+    throw new Error(`Unknown method: ${body.method}`);
   } catch (error: any) {
     return {
       statusCode: 500,
       headers: CORS_HEADERS,
-      body: JSON.stringify({ 
+      body: JSON.stringify({
         jsonrpc: '2.0',
         id: body.id || null,
-        error: { code: -32603, message: error.message }
+        error: { code: -32603, message: error.message },
       }),
     };
   }

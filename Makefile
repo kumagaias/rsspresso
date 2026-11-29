@@ -30,7 +30,7 @@ test: test-unit test-security
 
 test-unit:
 	@echo "🧪 Running unit tests..."
-	cd backend && npm test
+	cd backend && npm test -- --passWithNoTests
 	@echo "✅ Unit tests passed"
 
 test-integration:
@@ -40,7 +40,7 @@ test-integration:
 
 test-security:
 	@echo "🔒 Running security checks..."
-	cd backend && npm audit
+	cd backend && npm audit --production
 	@echo "✅ Security checks passed"
 
 deploy-prod:

@@ -137,12 +137,11 @@ resource "aws_lambda_function" "api" {
   timeout         = 30
   memory_size     = 512
   
-  reserved_concurrent_executions = 5 # Cost protection
+  # Reserved concurrency removed - minimum unreserved concurrency must be 10
 
   environment {
     variables = {
       DYNAMODB_TABLE = aws_dynamodb_table.main.name
-      AWS_REGION     = var.aws_region
       STAGE          = "prod"
     }
   }
@@ -161,7 +160,7 @@ resource "aws_lambda_function_url" "api" {
 
   cors {
     allow_origins     = ["*"]
-    allow_methods     = ["GET", "POST", "OPTIONS"]
+    allow_methods     = ["*"]
     allow_headers     = ["content-type", "authorization"]
     max_age          = 86400
   }
@@ -196,10 +195,10 @@ resource "aws_cloudfront_origin_access_control" "s3" {
 }
 
 # ACM Certificate (us-east-1 for CloudFront)
-# Using wildcard certificate *.kumagaias.com to cover both subdomains
 resource "aws_acm_certificate" "main" {
   provider          = aws.us_east_1
-  domain_name       = "*.kumagaias.com"
+  domain_name       = "rsspresso.kumagaias.com"
+  subject_alternative_names = ["api.rsspresso.kumagaias.com"]
   validation_method = "DNS"
 
   lifecycle {
@@ -207,17 +206,13 @@ resource "aws_acm_certificate" "main" {
   }
 
   tags = {
-    Name        = "kumagaias-wildcard"
+    Name        = "rsspresso-prod"
     Environment = "prod"
     Project     = "rsspresso"
   }
 }
 
-# Note: DNS validation records should be added to kumagaias-com-infra
-# The wildcard certificate covers:
-# - rsspresso.kumagaias.com
-# - api.rsspresso.kumagaias.com
-# - Any other *.kumagaias.com subdomain
+# Note: DNS validation records should be added to Route53
 
 # CloudFront Distribution
 resource "aws_cloudfront_distribution" "main" {

@@ -130,10 +130,11 @@ export async function incrementQuota(
   profile.dailyQuota[quotaType]++;
 
   // Update in database
+  const { PK, SK, ...profileData } = profile as any;
   await putItem({
     PK: `USER#${userId}`,
     SK: 'PROFILE',
-    ...profile,
+    ...profileData,
   });
 }
 
