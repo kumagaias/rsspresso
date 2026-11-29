@@ -145,12 +145,15 @@ Based on research of 20+ existing RSS MCPs:
 
 ## Kiro Usage
 
-This project demonstrates Kiro usage:
+This project demonstrates Kiro AI agent usage for development:
 
 ### Specs (`.kiro/specs/`)
-- `requirements.md` - Detailed requirements analysis
-- `design.md` - Architecture and component design
-- `tasks.md` - Task breakdown and schedule
+- `requirements.md` - Detailed requirements analysis (English)
+- `requirements_ja.md` - 要件分析（日本語）
+- `design.md` - Architecture and component design (English)
+- `design_ja.md` - アーキテクチャ設計（日本語）
+- `tasks.md` - Task breakdown and schedule (English)
+- `tasks_ja.md` - タスク分解とスケジュール（日本語）
 
 ### MCP Integration
 - Streamable HTTP transport on AWS Lambda
@@ -158,9 +161,17 @@ This project demonstrates Kiro usage:
 - 13+ tools for feed management
 
 ### Development Workflow
-- Steering guides in `.kiro/steering/` (following global standards)
-- Issue-based development (Early phase: commit only)
+- Steering guides in `~/.kiro/steering/` (global standards)
+- Issue-based development (Early phase: commit only, no PR)
 - Makefile commands for automation
+- Tool version management with mise (`.tool-versions`)
+
+### AI-Assisted Development
+- Requirements gathering and analysis with Kiro
+- Design review and architecture decisions
+- Code generation and testing
+- Documentation writing (English + Japanese)
+- Deployment automation
 
 ## Project Structure
 
