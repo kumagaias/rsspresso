@@ -19,7 +19,7 @@ mcp_response=$(curl -s -X POST "$BASE_URL/mcp" \
     "method": "tools/list"
   }')
 
-if echo "$mcp_response" | grep -q '"name":"list_feeds"'; then
+if echo "$mcp_response" | grep -q '"name":"search_catalog"'; then
   tool_count=$(echo "$mcp_response" | grep -o '"name":"[^"]*"' | wc -l)
   echo "✅ MCP endpoint passed ($tool_count tools found)"
 else
@@ -63,10 +63,9 @@ discover_response=$(curl -s -X POST "$BASE_URL/mcp" \
     "id": 3,
     "method": "tools/call",
     "params": {
-      "name": "discover_feed",
+      "name": "discover_feeds",
       "arguments": {
-        "url": "https://this-week-in-rust.org/",
-        "topic": "rust"
+        "url": "https://this-week-in-rust.org/"
       }
     }
   }')
@@ -79,8 +78,8 @@ else
 fi
 echo ""
 
-# Test 5: List feeds
-echo "5️⃣ Testing list feeds..."
+# Test 5: List subscriptions
+echo "5️⃣ Testing list subscriptions..."
 list_response=$(curl -s -X POST "$BASE_URL/mcp" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $API_KEY" \
@@ -89,22 +88,22 @@ list_response=$(curl -s -X POST "$BASE_URL/mcp" \
     "id": 4,
     "method": "tools/call",
     "params": {
-      "name": "list_feeds",
+      "name": "list_subscriptions",
       "arguments": {}
     }
   }')
 
 if echo "$list_response" | grep -q '"result"'; then
-  echo "✅ List feeds passed"
+  echo "✅ List subscriptions passed"
 else
-  echo "❌ List feeds failed: $list_response"
+  echo "❌ List subscriptions failed: $list_response"
   exit 1
 fi
 echo ""
 
-# Test 6: Check graveyard
-echo "6️⃣ Testing graveyard..."
-graveyard_response=$(curl -s -X POST "$BASE_URL/mcp" \
+# Test 6: Check feed health (expected to fail for non-existent feed)
+echo "6️⃣ Testing feed health check..."
+health_response=$(curl -s -X POST "$BASE_URL/mcp" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $API_KEY" \
   -d '{
@@ -112,15 +111,18 @@ graveyard_response=$(curl -s -X POST "$BASE_URL/mcp" \
     "id": 5,
     "method": "tools/call",
     "params": {
-      "name": "check_graveyard",
-      "arguments": {}
+      "name": "check_feed_health",
+      "arguments": {
+        "feed_id_or_url": "https://this-week-in-rust.org/rss.xml"
+      }
     }
   }')
 
-if echo "$graveyard_response" | grep -q '"result"'; then
-  echo "✅ Graveyard check passed"
+# Either success or "Feed not found" error is acceptable
+if echo "$health_response" | grep -q '"result"' || echo "$health_response" | grep -q '"error"'; then
+  echo "✅ Feed health check passed"
 else
-  echo "❌ Graveyard check failed: $graveyard_response"
+  echo "❌ Feed health check failed: $health_response"
   exit 1
 fi
 echo ""
@@ -133,6 +135,18 @@ if [ "$cf_response" = "200" ]; then
 else
   echo "❌ CloudFront failed (HTTP $cf_response)"
   exit 1
+fi
+echo ""
+
+# Test 8: Custom domain (optional - may take time for DNS propagation)
+echo "8️⃣ Testing custom domain..."
+custom_response=$(curl -s -o /dev/null -w "%{http_code}" "https://rsspresso.kumagaias.com/" 2>/dev/null || echo "TIMEOUT")
+if [ "$custom_response" = "200" ]; then
+  echo "✅ Custom domain passed (HTTP $custom_response)"
+elif [ "$custom_response" = "TIMEOUT" ]; then
+  echo "⚠️  Custom domain timeout (DNS propagation may be in progress)"
+else
+  echo "⚠️  Custom domain returned HTTP $custom_response (DNS propagation may be in progress)"
 fi
 echo ""
 

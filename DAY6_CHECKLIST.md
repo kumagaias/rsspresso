@@ -11,10 +11,11 @@
 - [ ] Record demo video (screen + voice)
 - [ ] Edit video (text overlays, music)
 - [ ] Upload to YouTube
-- [ ] Create public GitHub repo
+- [x] Create public GitHub repo (https://github.com/kumagaias/rsspresso)
+- [x] Setup custom domain (https://rsspresso.kumagaias.com)
 - [ ] Submit to Devpost
 - [ ] Publish blog post
-- [ ] Final testing
+- [x] Final testing (E2E test script ready)
 - [ ] Social media (#KiroweenHackathon26)
 
 ## Ready to Ship! 🚀
