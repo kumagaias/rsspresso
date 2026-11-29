@@ -112,6 +112,8 @@ export async function handleSubmitFeed(
     await putItem({
       PK: `TOPIC#${topic}`,
       SK: `FEED#100#${feedId}`, // Health score 100 for new feeds
+      TopicPK: `TOPIC#${topic}`, // For GSI2
+      HealthSK: `HEALTH#100#${feedId}`, // For GSI2
       feedId,
       title: feed.title,
       subscriberCount: 0,
@@ -122,6 +124,8 @@ export async function handleSubmitFeed(
   await putItem({
     PK: 'STATUS#healthy',
     SK: `FEED#${Date.now()}#${feedId}`,
+    StatusPK: 'STATUS#healthy', // For GSI3
+    TimeSK: `TIME#${Date.now()}#${feedId}`, // For GSI3
     feedId,
     title: feed.title,
     url: normalizedUrl,
