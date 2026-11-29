@@ -245,7 +245,10 @@ export async function handleUnsubscribe(feedIdOrUrl: string, userId: string) {
  * list_subscriptions tool
  */
 export async function handleListSubscriptions(userId: string) {
-  const { items } = await queryItems(`USER#${userId}`, { skBeginsWith: 'SUB#' });
+  const items = await queryItems(
+    'PK = :pk AND begins_with(SK, :sk)',
+    { ':pk': `USER#${userId}`, ':sk': 'SUB#' }
+  );
 
   const subscriptions = [];
   

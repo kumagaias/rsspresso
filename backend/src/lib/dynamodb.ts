@@ -134,36 +134,26 @@ export async function deleteItem(PK: string, SK: string): Promise<void> {
 }
 
 export async function queryItems(
-  PK: string,
-  options?: {
-    skBeginsWith?: string;
-    limit?: number;
-    scanForward?: boolean;
-    lastEvaluatedKey?: any;
-  }
-): Promise<{ items: any[]; lastEvaluatedKey?: any }> {
+  keyCondition: string,
+  expressionValues: Record<string, any>,
+  limit?: number,
+  scanForward: boolean = true,
+  indexName?: string
+): Promise<any[]> {
   const params: any = {
     TableName: TABLE_NAME,
-    KeyConditionExpression: 'PK = :pk',
-    ExpressionAttributeValues: {
-      ':pk': PK,
-    },
-    Limit: options?.limit,
-    ScanIndexForward: options?.scanForward ?? true,
-    ExclusiveStartKey: options?.lastEvaluatedKey,
+    KeyConditionExpression: keyCondition,
+    ExpressionAttributeValues: expressionValues,
+    Limit: limit,
+    ScanIndexForward: scanForward,
   };
 
-  if (options?.skBeginsWith) {
-    params.KeyConditionExpression += ' AND begins_with(SK, :sk)';
-    params.ExpressionAttributeValues[':sk'] = options.skBeginsWith;
+  if (indexName) {
+    params.IndexName = indexName;
   }
 
   const result = await docClient.send(new QueryCommand(params));
-
-  return {
-    items: result.Items || [],
-    lastEvaluatedKey: result.LastEvaluatedKey,
-  };
+  return result.Items || [];
 }
 
 export async function batchWrite(items: any[]): Promise<void> {
@@ -208,8 +198,10 @@ export async function createUserProfile(userId: string, apiKeyHash: string): Pro
 }
 
 export async function getUserSubscriptions(userId: string): Promise<UserSubscription[]> {
-  const result = await queryItems(`USER#${userId}`, { skBeginsWith: 'SUB#' });
-  return result.items;
+  return queryItems(
+    'PK = :pk AND begins_with(SK, :sk)',
+    { ':pk': `USER#${userId}`, ':sk': 'SUB#' }
+  );
 }
 
 // Feed operations
@@ -231,13 +223,13 @@ export async function createFeedMetadata(
 export async function getFeedItems(
   feedId: string,
   options?: { limit?: number; lastEvaluatedKey?: any }
-): Promise<{ items: FeedItem[]; lastEvaluatedKey?: any }> {
-  return queryItems(`FEED#${feedId}`, {
-    skBeginsWith: 'ITEM#',
-    limit: options?.limit,
-    scanForward: false, // Newest first
-    lastEvaluatedKey: options?.lastEvaluatedKey,
-  });
+): Promise<FeedItem[]> {
+  return queryItems(
+    'PK = :pk AND begins_with(SK, :sk)',
+    { ':pk': `FEED#${feedId}`, ':sk': 'ITEM#' },
+    options?.limit,
+    false // Newest first
+  );
 }
 
 export async function getUnreadItems(
@@ -251,7 +243,7 @@ export async function getUnreadItems(
   
   for (const sub of subs) {
     const feedId = sub.SK.replace('SUB#', '');
-    const { items } = await getFeedItems(feedId, { limit: 50 });
+    const items = await getFeedItems(feedId, { limit: 50 });
     
     // Filter items after lastReadPosition or since timestamp
     const unread = items.filter(item => {

@@ -54,8 +54,13 @@ export async function handleSearchCatalog(
 
   if (topic) {
     // Query by topic using GSI2
-    const result = await queryItems(`TOPIC#${topic}`, { limit });
-    items = result.items;
+    items = await queryItems(
+      'TopicPK = :topic',
+      { ':topic': `TOPIC#${topic}` },
+      limit,
+      true,
+      'GSI2-TopicIndex'
+    );
   } else {
     // For "all topics", we'd need to scan or query multiple topics
     // Simplified: return empty for now, would need better indexing
@@ -131,14 +136,17 @@ export async function handleGraveyardAPI(query: { limit?: number; offset?: strin
   const limit = query.limit || 100;
 
   // Query STATUS#dead using GSI3
-  const result = await queryItems('STATUS#dead', {
+  const result = await queryItems(
+    'StatusPK = :status',
+    { ':status': 'STATUS#dead' },
     limit,
-    scanForward: false, // Newest first
-  });
+    false, // Newest first
+    'GSI3-StatusIndex'
+  );
 
   const deadFeeds = [];
 
-  for (const item of result.items) {
+  for (const item of result) {
     const feed = await getItem(`FEED#${item.feedId}`, 'META');
     if (!feed) continue;
 
@@ -153,8 +161,14 @@ export async function handleGraveyardAPI(query: { limit?: number; offset?: strin
   }
 
   // Count revived feeds
-  const revivedResult = await queryItems('STATUS#revived', { limit: 1000 });
-  const revivedCount = revivedResult.items.length;
+  const revivedResult = await queryItems(
+    'StatusPK = :status',
+    { ':status': 'STATUS#revived' },
+    1000,
+    false,
+    'GSI3-StatusIndex'
+  );
+  const revivedCount = revivedResult.length;
 
   const totalDead = deadFeeds.length;
   const resurrectionRate = Math.round(
@@ -196,8 +210,11 @@ export async function handleReportFeed(
   });
 
   // Count total reports for this feed
-  const reports = await queryItems(`REPORT#${feedId}`, { skBeginsWith: 'R#' });
-  const reportCount = reports.items.length;
+  const reports = await queryItems(
+    'PK = :pk AND begins_with(SK, :sk)',
+    { ':pk': `REPORT#${feedId}`, ':sk': 'R#' }
+  );
+  const reportCount = reports.length;
 
   // Auto-hide if threshold reached
   const threshold = 5;

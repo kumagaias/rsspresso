@@ -327,3 +327,32 @@ export function extractTopics(feed: ParsedFeed): string[] {
   
   return topics.length > 0 ? topics : ['general'];
 }
+
+/**
+ * Fetch and parse a feed from URL (with SSRF protection)
+ */
+export async function fetchFeed(url: string): Promise<ParsedFeed> {
+  const { safeFetch } = await import('./ssrf.js');
+  
+  const result = await safeFetch(url, {
+    headers: {
+      'User-Agent': 'rsspresso/1.0 (+https://rsspresso.kumagaias.com/bot)',
+      'Accept': 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
+    },
+    timeout: 10000,
+  });
+
+  if (!result.response.ok) {
+    throw new Error(`HTTP ${result.response.status}: ${result.response.statusText}`);
+  }
+
+  const xml = result.body;
+  const feed = parseFeed(xml);
+
+  const validation = validateFeed(feed);
+  if (!validation.valid) {
+    throw new Error(`Invalid feed: ${validation.error}`);
+  }
+
+  return feed;
+}

@@ -26,6 +26,10 @@ import {
   handleGraveyardAPI,
   handleReportFeed,
 } from './handlers/catalog.js';
+import {
+  handleCheckFeedHealth,
+  handleResurrectFeed,
+} from './handlers/health.js';
 
 /**
  * CORS headers
@@ -148,6 +152,28 @@ const MCP_TOOLS = [
       required: ['feed_id', 'reason'],
     },
   },
+  {
+    name: 'check_feed_health',
+    description: 'Check the health status of a feed (healthy/stale/failing/dead/revived)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        feed_id_or_url: { type: 'string', description: 'Feed ID or URL' },
+      },
+      required: ['feed_id_or_url'],
+    },
+  },
+  {
+    name: 'resurrect_feed',
+    description: 'Attempt to resurrect a dead or failing feed using multiple strategies',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        feed_id_or_url: { type: 'string', description: 'Feed ID or URL' },
+      },
+      required: ['feed_id_or_url'],
+    },
+  },
 ];
 
 /**
@@ -179,6 +205,10 @@ async function handleToolCall(toolName: string, args: any, userId: string): Prom
       });
     case 'report_feed':
       return await handleReportFeed(args.feed_id, args.reason, userId);
+    case 'check_feed_health':
+      return await handleCheckFeedHealth(args.feed_id_or_url, userId);
+    case 'resurrect_feed':
+      return await handleResurrectFeed(args.feed_id_or_url, userId);
     default:
       throw new Error(`Unknown tool: ${toolName}`);
   }
