@@ -33,3 +33,11 @@ output "acm_certificate_validation" {
     }
   }
 }
+
+output "custom_domains" {
+  description = "Custom Domains"
+  value = {
+    web = aws_route53_record.web.name
+    api = aws_route53_record.api.name
+  }
+}
