@@ -76,7 +76,7 @@ rsspresso is a serverless application on AWS that provides AI agents with tools 
 - **Domains**: 
   - `rsspresso.kumagaias.com` (web)
   - `api.rsspresso.kumagaias.com` (API)
-- **Certificate**: ACM (us-east-1) with DNS validation
+- **Certificate**: ACM (us-east-1) with wildcard `*.kumagaias.com` for DNS validation
 - **Caching**:
   - Static files: 1 hour default
   - Catalog API: 5 minutes

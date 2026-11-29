@@ -1029,7 +1029,7 @@ resource "aws_cloudfront_distribution" "main" {
   }
 }
 
-# ACM Certificate (us-east-1)
+# ACM Certificate (us-east-1) - Wildcard for all kumagaias.com subdomains
 provider "aws" {
   alias  = "us_east_1"
   region = "us-east-1"
@@ -1037,8 +1037,7 @@ provider "aws" {
 
 resource "aws_acm_certificate" "main" {
   provider          = aws.us_east_1
-  domain_name       = "rsspresso.kumagaias.com"
-  subject_alternative_names = ["api.rsspresso.kumagaias.com"]
+  domain_name       = "*.kumagaias.com"
   validation_method = "DNS"
 }
 

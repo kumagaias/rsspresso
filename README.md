@@ -81,7 +81,7 @@ make deploy-prod
 ## Architecture
 
 ```
-CloudFront
+CloudFront (*.kumagaias.com wildcard certificate)
 ├── rsspresso.kumagaias.com (S3 Static)
 └── api.rsspresso.kumagaias.com (Lambda Function URL)
      ├── MCP Endpoint (/mcp)

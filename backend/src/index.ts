@@ -275,21 +275,47 @@ async function handleMCP(
   try {
     // For simplicity, handle as regular JSON-RPC
     // Real SSE transport would use event streams
-    const response = await server.handleRequest(body);
-
-    return {
-      statusCode: 200,
-      headers: {
-        ...CORS_HEADERS,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(response),
-    };
+    // Manually route the request based on JSON-RPC method
+    if (body.method === 'tools/list') {
+      const tools = await server['_requestHandlers'].get('tools/list')?.(body);
+      return {
+        statusCode: 200,
+        headers: {
+          ...CORS_HEADERS,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: body.id,
+          result: tools,
+        }),
+      };
+    } else if (body.method === 'tools/call') {
+      const result = await server['_requestHandlers'].get('tools/call')?.(body);
+      return {
+        statusCode: 200,
+        headers: {
+          ...CORS_HEADERS,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: body.id,
+          result,
+        }),
+      };
+    } else {
+      throw new Error(`Unknown method: ${body.method}`);
+    }
   } catch (error: any) {
     return {
       statusCode: 500,
       headers: CORS_HEADERS,
-      body: JSON.stringify({ error: error.message }),
+      body: JSON.stringify({ 
+        jsonrpc: '2.0',
+        id: body.id || null,
+        error: { code: -32603, message: error.message }
+      }),
     };
   }
 }

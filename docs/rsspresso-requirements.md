@@ -116,7 +116,7 @@ RSS を読む MCP は多数あり、次の機能は**単独では差別化にな
 
 - **User-Agent:** `rsspresso/0.1 (+https://rsspresso.kumagaias.com/bot)`。
 - **DNS:** 既存の `kumagaias-com-infra` に、Web 用と API 用のレコードを追加する。証明書（ACM）の検証用レコードも同じ場所に置く。
-- **証明書:** ワイルドカード証明書は 1 階層分にしか合わないため、`*.kumagaias.com` では `api.rsspresso.kumagaias.com` をカバーできない。`rsspresso.kumagaias.com` と `api.rsspresso.kumagaias.com` を明示した証明書を発行する。CloudFront 用の証明書の発行リージョンは us-east-1【要確認】。
+- **証明書:** `*.kumagaias.com` のワイルドカード証明書を使用。これにより `rsspresso.kumagaias.com` と `api.rsspresso.kumagaias.com` の両方がカバーされる。CloudFront 用の証明書の発行リージョンは us-east-1。
 - **Lambda Function URL に独自ドメインは直接付けられない**と理解しているので、CloudFront を前に置く【要確認】。Function URL への直接アクセスは、CloudFront からのものだけに絞る（OAC など）【要確認】。
 - 階層を浅くしたい場合は、`api.rsspresso.kumagaias.com` の代わりに `rsspresso.kumagaias.com/api` に統合する案もある（証明書は 1 枚で済む）。
 - ステージング用の別ドメインは作らない（6 日のため）。
