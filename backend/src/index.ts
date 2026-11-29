@@ -30,6 +30,7 @@ import {
   handleCheckFeedHealth,
   handleResurrectFeed,
 } from './handlers/health.js';
+import { handleChat } from './handlers/chat.js';
 
 /**
  * CORS headers
@@ -416,6 +417,22 @@ export async function handler(
           ...CORS_HEADERS,
           'Content-Type': 'application/json',
           'Cache-Control': 'public, max-age=600', // 10 minutes
+        },
+        body: JSON.stringify(result),
+      };
+    }
+
+    if (path === '/v1/chat' && method === 'POST') {
+      const body = event.body ? JSON.parse(event.body) : {};
+      const ipAddress = event.requestContext.http.sourceIp || 'unknown';
+      
+      const result = await handleChat(body, ipAddress);
+
+      return {
+        statusCode: 200,
+        headers: {
+          ...CORS_HEADERS,
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify(result),
       };

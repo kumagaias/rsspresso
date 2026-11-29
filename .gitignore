@@ -48,3 +48,4 @@ yarn-error.log*
 *.bak
 *.tmp
 .env.test
+lambda.zip
