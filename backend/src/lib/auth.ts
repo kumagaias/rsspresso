@@ -39,26 +39,43 @@ export async function authenticate(apiKey: string): Promise<string | null> {
     return null;
   }
 
-  // For demo purposes, we'll use a simple lookup
-  // In production, you might want to cache this or use a more efficient lookup
+  // Scan all users to find matching API key
+  // Note: This is inefficient for large user bases. Consider using GSI with API key hash.
+  const { docClient } = await import('./dynamodb.js');
+  const { QueryCommand, ScanCommand } = await import('@aws-sdk/lib-dynamodb');
   
-  // Extract user ID from key (first part before first hyphen)
-  // This is a simplification - in production, use proper key->user mapping
-  const userId = apiKey.split('-')[0];
+  const TABLE_NAME = process.env.DYNAMODB_TABLE || 'rsspresso-prd';
   
   try {
-    const profile = await getUserProfile(userId);
-    if (!profile) {
+    // Scan users (we need a better index in production)
+    const result = await docClient.send(
+      new ScanCommand({
+        TableName: TABLE_NAME,
+        FilterExpression: 'SK = :sk',
+        ExpressionAttributeValues: {
+          ':sk': 'PROFILE',
+        },
+        Limit: 100, // Limit for performance
+      })
+    );
+
+    if (!result.Items) {
       return null;
     }
 
-    const valid = await verifyApiKey(apiKey, profile.apiKeyHash);
-    if (!valid) {
-      return null;
+    // Check each user's API key hash
+    for (const item of result.Items) {
+      const valid = await verifyApiKey(apiKey, item.apiKeyHash);
+      if (valid) {
+        // Extract user ID from PK (USER#<uuid>)
+        const userId = item.PK.replace('USER#', '');
+        return userId;
+      }
     }
 
-    return userId;
+    return null;
   } catch (error) {
+    console.error('Authentication error:', error);
     return null;
   }
 }

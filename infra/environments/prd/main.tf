@@ -129,10 +129,11 @@ resource "aws_iam_role_policy_attachment" "lambda_logs" {
 
 # Lambda Function
 resource "aws_lambda_function" "api" {
-  filename         = "lambda.zip" # Created during build
+  s3_bucket        = "rsspresso-lambda-prd-843925270284"
+  s3_key           = "lambda.zip"
   function_name    = "rsspresso-api-prd"
   role            = aws_iam_role.lambda_exec.arn
-  handler         = "index.handler"
+  handler         = "dist/index.handler"
   runtime         = "nodejs20.x"
   timeout         = 30
   memory_size     = 512
@@ -374,7 +375,8 @@ resource "aws_budgets_budget" "monthly" {
 
 # Lambda Function for Scheduled Tasks
 resource "aws_lambda_function" "scheduler" {
-  filename         = "scheduler.zip"
+  s3_bucket        = "rsspresso-lambda-prd-843925270284"
+  s3_key           = "scheduler.zip"
   function_name    = "rsspresso-scheduler-prd"
   role            = aws_iam_role.lambda_exec.arn
   handler         = "scheduler.handler"
