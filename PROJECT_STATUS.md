@@ -1,13 +1,13 @@
 # rsspresso - Project Status
 
 **Date**: 2026-11-29
-**Status**: MVP Complete (Phase 1 of 10)
+**Status**: Day 2 Complete - Resurrection Feature Implemented
 **Target**: Kiroween Hackathon 2026 - Resurrection Category
 **Deadline**: 2026-12-05 07:00 JST
 
-## ✅ Completed (Day 1)
+## ✅ Completed (Day 1-2)
 
-### Documentation
+### Day 1: MVP Foundation
 - [x] Requirements analysis (20+ competing MCPs researched)
 - [x] Architecture design (DynamoDB schema, API design, security)
 - [x] Task breakdown (80+ tasks across 10 phases)
@@ -36,8 +36,8 @@
 6. ✅ `set_interests` / `get_interests` - Configure filtering
 7. ✅ `get_digest` - Get filtered articles (token budget aware)
 8. ✅ `report_feed` - Report abuse
-9. ⏭ `check_feed_health` - Check feed status (handler exists, no scheduler)
-10. ⏭ `resurrect_feed` - Attempt recovery (designed, not implemented)
+9. ✅ `check_feed_health` - Check feed status (implemented)
+10. ✅ `resurrect_feed` - Attempt recovery (implemented)
 11. ⏭ `request_domain_verification` / `verify_domain` - DNS verification (designed, not implemented)
 12. ⏭ `create_generated_feed` - Generate RSS (designed, not implemented)
 
@@ -71,24 +71,43 @@
 ### Git Repository
 - [x] Initial commit (foundation + SSRF + parser)
 - [x] Final commit (complete MVP)
+- [x] Tool version update (node 26.13.1, terraform 1.17.2)
+- [x] Resurrection feature commit
 - [x] .gitignore configured
-- [x] 2 commits, 24 source files
+- [x] 4 commits, 30+ source files
+
+### Day 2: Resurrection & Deployment
+
+#### Resurrection System (F10)
+- [x] `check_feed_health` handler (5 health states)
+- [x] `resurrect_feed` handler (5 resurrection strategies)
+- [x] Health history tracking
+- [x] String similarity for moved feeds
+- [x] Automatic URL discovery on resurrection
+
+#### Scheduled Operations (F7)
+- [x] EventBridge Scheduler configuration
+- [x] Fetch feeds (hourly)
+- [x] Health checks (daily at 2 AM UTC)
+- [x] Resurrection attempts (daily at 3 AM UTC)
+- [x] Scheduler Lambda function
+- [x] IAM roles for scheduler
+
+#### Deployment Configuration
+- [x] Environment renamed to `prd` for consistency
+- [x] Terraform variables example file
+- [x] Build scripts for Lambda packages (Makefile)
+- [x] Deployment documentation (docs/DEPLOYMENT.md)
+- [x] .gitignore for Terraform state/secrets
+- [x] Pre-deployment checklist
+
+#### Code Quality
+- [x] TypeScript compilation fixes
+- [x] DynamoDB queryItems refactored for GSI support
+- [x] fetchFeed function with SSRF protection
+- [x] Proper error handling in schedulers
 
 ## ⏭ Not Implemented (Out of MVP Scope)
-
-### Resurrection System (F10)
-- ❌ `resurrect_feed` logic (re-fetch, check site, common paths)
-- ❌ String similarity for same-feed detection
-- ❌ Demo feeds (moved-feed, stopped-feed)
-- ❌ Graveyard population (requires scheduled fetching)
-- ❌ Internet Archive lookup (Should feature)
-
-### Scheduled Operations (F7)
-- ❌ EventBridge schedules
-- ❌ Fetch feeds hourly
-- ❌ Health checks daily
-- ❌ Resurrection attempts daily
-- ❌ Feed health status updates
 
 ### DNS Verification & Generated Feeds (F4)
 - ❌ `request_domain_verification` implementation
@@ -110,57 +129,62 @@
 - ❌ CloudWatch dashboards
 - ❌ CloudWatch alarms
 
+### Deployment
+- ⏭ AWS deployment (ready, needs `terraform apply`)
+- ❌ DNS records for rsspresso.kumagaias.com
+- ❌ ACM certificate validation
+- ❌ Frontend upload to S3
+- ❌ Catalog seeding with sample feeds
+- ❌ Demo feeds (moved, stopped)
+
 ## 📊 Project Statistics
 
-- **Files Created**: 24 (TypeScript, JavaScript, HTML, CSS, Terraform, Markdown)
-- **Lines of Code**: ~3,500+ (estimated)
-- **Documentation**: ~15,000 words
-- **Git Commits**: 2
-- **Time Spent**: Day 1 (11/29)
-- **Remaining Time**: 5 days
+- **Files Created**: 30+ (TypeScript, JavaScript, HTML, CSS, Terraform, Markdown)
+- **Lines of Code**: ~6,000+ (estimated)
+- **Documentation**: ~20,000 words
+- **Git Commits**: 4
+- **Time Spent**: Day 1-2 (11/29)
+- **Remaining Time**: 4 days
 
-## 🎯 Next Steps (Day 2-6)
+## 🎯 Next Steps (Day 3-6)
 
-### Day 2: Infrastructure & Deployment
-1. Apply Terraform (create DynamoDB, Lambda, S3, CloudFront)
-2. Add DNS records to kumagaias-com-infra
-3. Wait for ACM certificate validation
-4. Build and deploy Lambda function
+### Day 3: AWS Deployment & Testing
+1. ✅ ~~Create terraform.tfvars~~ (example created)
+2. Deploy infrastructure (`make deploy-prd`)
+3. Add DNS validation records to Route53
+4. Wait for ACM certificate validation
 5. Upload frontend to S3
-6. Test MCP connectivity from Kiro
+6. Test MCP endpoint from Kiro
+7. Test all 10 MCP tools end-to-end
+8. Fix any deployment issues
 
-### Day 3: Resurrection Implementation
-1. Implement `resurrect_feed` logic
-2. Create demo feeds (moved, stopped)
-3. Implement feed health updates
-4. Create EventBridge schedules
-5. Test resurrection flow
-
-### Day 4: Testing & Polish
-1. Write unit tests (SSRF, parser, discovery)
-2. Test all MCP tools end-to-end
-3. Populate catalog with sample feeds
-4. Add more demo feeds
-5. Fix bugs
+### Day 4: Demo Feeds & Testing
+1. Create demo feeds (moved, stopped)
+2. Populate catalog with 20+ real feeds
+3. Test resurrection flow with demo feeds
+4. Write basic unit tests (SSRF, parser)
+5. Monitor scheduled tasks (logs)
+6. Performance optimization if needed
 
 ### Day 5: Content Creation
 1. Record 3-minute demo video
 2. Write blog post (800-1200 words)
 3. Create submission write-up
 4. Add screenshots
+5. Test video and links
 
-### Day 6: Submission
-1. Final testing
+### Day 6: Final Submission
+1. Final end-to-end testing
 2. Submit to Devpost
 3. Social promotion (#KiroweenHackathon26)
-4. Buffer for fixes
+4. Buffer for last-minute fixes
 
 ## 🚨 Critical Path Items
 
 **Must Complete Before Submission:**
 1. ✅ ~~MCP server implementation~~ (DONE)
-2. ⏭ Deploy to AWS (Day 2)
-3. ⏭ Resurrection logic (Day 3)
+2. ✅ ~~Resurrection logic~~ (DONE)
+3. ⏭ Deploy to AWS (Day 3)
 4. ⏭ Demo video (Day 5)
 5. ⏭ Devpost submission (Day 6)
 
