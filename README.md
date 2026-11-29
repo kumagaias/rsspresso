@@ -38,14 +38,15 @@ RSS is convenient but dying due to challenges in discovering feeds, tracking bro
 
 ### For Users
 
-1. **Get API Key**: Visit [https://rsspresso.kumagaias.com](https://rsspresso.kumagaias.com) and click "Generate Key"
+1. **Get API Key**: Visit [https://d3stvcvf3ig7bf.cloudfront.net](https://d3stvcvf3ig7bf.cloudfront.net) and click "Generate Key"
+   - **Note**: Custom domain (rsspresso.kumagaias.com) coming soon
 
 2. **Add to Kiro**: Add to `~/.kiro/settings/mcp.json`:
 ```json
 {
   "mcpServers": {
     "rsspresso": {
-      "url": "https://api.rsspresso.kumagaias.com/mcp",
+      "url": "https://axeb226voy5hl6oy3uclwurrxm0cnboz.lambda-url.ap-northeast-1.on.aws/mcp",
       "headers": {
         "Authorization": "Bearer YOUR_API_KEY"
       }
@@ -230,11 +231,13 @@ MIT License - see [LICENSE](LICENSE) file
 
 ## Links
 
-- **Live Demo**: https://rsspresso.kumagaias.com
-- **MCP API**: https://api.rsspresso.kumagaias.com/mcp
+- **Live Demo**: https://d3stvcvf3ig7bf.cloudfront.net (CloudFront)
+- **MCP API**: https://axeb226voy5hl6oy3uclwurrxm0cnboz.lambda-url.ap-northeast-1.on.aws/mcp
 - **GitHub**: https://github.com/yourusername/rsspresso
 - **Video**: [YouTube link]
 - **Blog**: [Blog post link]
+
+**Status**: ✅ Deployed and operational (AWS ap-northeast-1)
 
 ## Acknowledgments
 
