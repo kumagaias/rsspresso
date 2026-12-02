@@ -31,18 +31,6 @@ function calculateHealthScore(feed: any): number {
 }
 
 /**
- * Get reported feeds (threshold check)
- */
-async function getReportedFeeds(): Promise<Map<string, number>> {
-  const reported = new Map<string, number>();
-
-  // This would query all REPORT# entries
-  // For simplicity, returning empty map (would need scan or separate index)
-  
-  return reported;
-}
-
-/**
  * search_catalog tool
  */
 export async function handleSearchCatalog(
@@ -54,46 +42,54 @@ export async function handleSearchCatalog(
 
   if (topic) {
     // Query by topic using GSI2
-    items = await queryItems(
-      'TopicPK = :topic',
-      { ':topic': `TOPIC#${topic}` },
-      limit,
-      true,
-      'GSI2-TopicIndex'
-    );
+    const keys = [...new Set([topic.trim().toLocaleLowerCase(), topic.trim()])];
+    const groups = await Promise.all(keys.map(key => queryItems(
+      'TopicPK = :topic', { ':topic': `TOPIC#${key}` }, limit, true, 'GSI2-TopicIndex'
+    )));
+    items = [...new Map(groups.flat().map(item => [item.feedId, item])).values()];
   } else {
-    // For "all topics", we'd need to scan or query multiple topics
-    // Simplified: return empty for now, would need better indexing
-    items = [];
+    const groups = await Promise.all(['healthy', 'stale', 'failing', 'revived'].map(status =>
+      queryItems('StatusPK = :status', { ':status': `STATUS#${status}` }, limit, false, 'GSI3-StatusIndex')
+    ));
+    const seen = new Set<string>();
+    items = groups.flat().filter(item => {
+      if (typeof item.feedId !== 'string' || seen.has(item.feedId)) return false;
+      seen.add(item.feedId);
+      return true;
+    });
   }
 
-  // Filter by language
-  const feedIds = items.map(i => i.feedId);
+  // Topic and legacy status index records can be stale. Read current metadata
+  // before presenting URLs, status or moderation flags.
+  const current = await Promise.all(items.map(item =>
+    typeof item.feedId === 'string' ? getItem(`FEED#${item.feedId}`, 'META') : null
+  ));
+  items = current.filter(item => item && item.status !== 'dead' && !item.flags?.includes('reported'));
+
+  // Filter by language and format response
   const feeds = [];
 
-  for (const feedId of feedIds.slice(0, limit)) {
-    const feed = await getItem(`FEED#${feedId}`, 'META');
-    if (!feed) continue;
-
-    if (lang && feed.lang !== lang) continue;
-
-    // Hide reported feeds (threshold check)
-    const reported = await getReportedFeeds();
-    if (reported.has(feedId) && reported.get(feedId)! >= 5) {
-      continue;
-    }
+  for (const item of items) {
+    // Filter by language if specified
+    if (lang && item.lang !== lang) continue;
 
     feeds.push({
-      id: feedId,
-      title: feed.title,
-      url: feed.url,
-      topics: feed.topics,
-      lang: feed.lang,
-      status: feed.status,
-      subscribers: feed.subscriberCount,
-      lastItemAt: feed.lastItemAt,
-      healthScore: calculateHealthScore(feed),
+      id: item.feedId,
+      title: item.title,
+      url: item.url,
+      description: item.description || '',
+      topics: Array.isArray(item.topics) ? item.topics : topic ? [topic] : [],
+      lang: item.lang || 'en',
+      status: item.status || 'healthy',
+      subscribers: item.subscriberCount || 0,
+      lastItemAt: item.lastItemAt || 0,
+      healthScore: calculateHealthScore({
+        lastItemAt: item.lastItemAt || 0,
+        failCount: 0,
+        status: item.status || 'healthy',
+      }),
     });
+    if (feeds.length >= limit) break;
   }
 
   // Sort by health score
@@ -171,9 +167,9 @@ export async function handleGraveyardAPI(query: { limit?: number; offset?: strin
   const revivedCount = revivedResult.length;
 
   const totalDead = deadFeeds.length;
-  const resurrectionRate = Math.round(
-    (revivedCount / (totalDead + revivedCount)) * 100
-  );
+  const resurrectionRate = totalDead + revivedCount
+    ? Math.round((revivedCount / (totalDead + revivedCount)) * 100)
+    : 0;
 
   return {
     items: deadFeeds,
@@ -203,7 +199,7 @@ export async function handleReportFeed(
   // Create report entry
   await putItem({
     PK: `REPORT#${feedId}`,
-    SK: `R#${Date.now()}`,
+    SK: `R#${userId}`,
     reason,
     userId,
     ttl: Math.floor(Date.now() / 1000) + 90 * 86400, // 90 days TTL

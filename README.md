@@ -15,40 +15,38 @@ RSS is convenient but dying due to challenges in discovering feeds, tracking bro
 - Automatic re-discovery of moved feeds
 - Graveyard for dead feeds with resurrection stats
 
-### 2. **Owner-Verified Generation** 🔐
-- Generate RSS only after DNS ownership verification (TXT record)
-- Respects site owners' consent
-
-### 3. **Shared Catalog** 📚
+### 2. **Shared Catalog** 📚
 - Community-grown feed catalog
 - One fetch per feed, shared across all subscribers
 - Searchable by topic and language
 
-### 4. **Agent-Optimized** 🤖
+### 3. **Agent-Optimized** 🤖
 - Token budget control for responses
 - Reason-why explanation for each article
 - Prompt injection warnings
 
-### 5. **Public Remote MCP** 🌐
+### 4. **Public Remote MCP** 🌐
 - No installation required
-- URL + API key only
+- Google sign-in to issue one API token per account
+- Tokens are shown once; rotation revokes the previous token
 - Works with Kiro and Claude Desktop
 
 ## Quick Start
 
 ### For Users
 
-1. **Get API Key**: Visit [https://d3stvcvf3ig7bf.cloudfront.net](https://d3stvcvf3ig7bf.cloudfront.net) and click "Generate Key"
-   - **Note**: Custom domain (rsspresso.kumagaias.com) coming soon
+After the Google sign-in setup is configured and deployed (see [Google sign-in setup](docs/COGNITO_GOOGLE_LOGIN.md)):
 
-2. **Add to Kiro**: Add to `~/.kiro/settings/mcp.json`:
+1. **Sign in and issue a token**: Visit [your rsspresso account](https://rsspresso.kumagaias.com/account.html), sign in with Google, then issue and save your API token. It is shown only once.
+
+2. **Add to Kiro**: Copy the generated configuration into `~/.kiro/settings/mcp.json`:
 ```json
 {
   "mcpServers": {
     "rsspresso": {
-      "url": "https://axeb226voy5hl6oy3uclwurrxm0cnboz.lambda-url.ap-northeast-1.on.aws/mcp",
+      "url": "https://api.rsspresso.kumagaias.com/mcp",
       "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
+        "Authorization": "Bearer YOUR_API_TOKEN"
       }
     }
   }
@@ -75,20 +73,30 @@ make build
 # Test
 make test
 
-# Deploy
-make deploy-prod
+# Build the shared API and scheduler container
+make build
+
+# Publish to ECR after the repository has been created by Terraform
+export AWS_PROFILE=your-deployment-profile
+make publish-lambda-image
 ```
+
+Production deployment remains manual. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the staged ECR migration and frontend upload steps. GitHub Actions is not configured yet.
 
 ## Architecture
 
 ```
-CloudFront (*.kumagaias.com wildcard certificate)
-├── rsspresso.kumagaias.com (S3 Static)
-└── api.rsspresso.kumagaias.com (Lambda Function URL)
+CloudFront
+├── rsspresso.kumagaias.com (S3 static site)
+└── api.rsspresso.kumagaias.com (Lambda Function URL origin)
      ├── MCP Endpoint (/mcp)
      ├── Catalog API (/v1/catalog)
      ├── Graveyard API (/v1/graveyard)
-     └── Key Generation (/v1/keys)
+     ├── Google account / token management (/v1/keys)
+     ├── Web chat (/v1/chat)
+     └── Add verified feed (/v1/feeds)
+
+The API and scheduler share one Lambda container image in ECR. Terraform keeps the existing ZIP functions during the staged migration; setting `lambda_image_tag` activates the ECR-backed functions.
 
 DynamoDB (Single Table)
 ├── Users & Subscriptions
@@ -99,8 +107,10 @@ DynamoDB (Single Table)
 EventBridge Scheduler
 ├── Fetch Feeds (hourly)
 ├── Resurrect Feeds (daily)
-└── Generate Feeds (hourly)
+└── Health Check (daily)
 ```
+
+Cognito Hosted UI provides Google sign-in. The browser exchanges an authorization code with PKCE; the API validates Cognito access tokens before issuing or rotating a user's single active MCP token. The MCP token is stored as a bcrypt hash and is returned only during issuance.
 
 ## MCP Tools
 
@@ -115,9 +125,6 @@ EventBridge Scheduler
 | `get_digest` | Get filtered articles |
 | `check_feed_health` | Check feed status |
 | `resurrect_feed` | Attempt feed revival |
-| `request_domain_verification` | Start DNS verification |
-| `verify_domain` | Complete verification |
-| `create_generated_feed` | Generate RSS for verified domain |
 | `report_feed` | Report abuse |
 
 ## Security
@@ -125,9 +132,8 @@ EventBridge Scheduler
 - **SSRF Protection**: Blocks private IPs (169.254.169.254, localhost, etc.)
 - **Prompt Injection Detection**: Flags suspicious content
 - **Rate Limiting**: Per-IP and per-user quotas
-- **DNS Ownership Verification**: Required for feed generation
-- **API Key Authentication**: Hashed with bcrypt
-- **Cost Protection**: Reserved concurrency limit (5)
+- **API Token Authentication**: Bearer token stored as a bcrypt hash, with one active token per account
+- **Token Issuance**: Cognito Google sign-in, IP and per-account rate limits, one-time display, rotation revokes the previous token
 
 ## Differentiation
 
@@ -141,7 +147,6 @@ Based on research of 20+ existing RSS MCPs:
 | Catalog | ✅ CheckRSS (1600+), FeedKit (444) | ✅ Community-grown |
 | Health check | ✅ FeedKit | ✅ With history |
 | **Resurrection** | ❌ Not found | ✅ **Auto re-discovery** |
-| **Owner consent** | ❌ Not found | ✅ **DNS verification** |
 | **Shared fetching** | ❌ Single-user local | ✅ **One fetch for all** |
 
 ## Kiro Usage
@@ -192,7 +197,7 @@ rsspresso/
 │   └── app.js
 ├── infra/               # Terraform IaC
 │   ├── environments/
-│   │   └── prod/
+│   │   └── prd/
 │   └── modules/
 ├── docs/                # Documentation
 ├── Makefile             # Build automation
@@ -231,13 +236,13 @@ MIT License - see [LICENSE](LICENSE) file
 
 ## Links
 
-- **Live Demo**: https://d3stvcvf3ig7bf.cloudfront.net (CloudFront)
-- **MCP API**: https://axeb226voy5hl6oy3uclwurrxm0cnboz.lambda-url.ap-northeast-1.on.aws/mcp
-- **GitHub**: https://github.com/yourusername/rsspresso
+- **Live Demo**: https://rsspresso.kumagaias.com
+- **MCP API**: https://api.rsspresso.kumagaias.com/mcp
+- **GitHub**: https://github.com/kumagaias/rsspresso
 - **Video**: [YouTube link]
 - **Blog**: [Blog post link]
 
-**Status**: ✅ Deployed and operational (AWS ap-northeast-1)
+**Deployment**: Manual AWS deployment in `ap-northeast-1`; the ECR Lambda migration is staged in Terraform. GitHub Actions is a future improvement.
 
 ## Acknowledgments
 

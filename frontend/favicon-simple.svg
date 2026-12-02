@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" fill="#fff"/>
+  <!-- Coffee emoji style -->
+  <text x="50" y="75" font-size="70" text-anchor="middle" font-family="Arial">☕</text>
+  <!-- RSS icon in corner -->
+  <circle cx="75" cy="25" r="4" fill="#FF6B35"/>
+  <path d="M 75 25 Q 75 18 82 18" fill="none" stroke="#FF6B35" stroke-width="2.5"/>
+  <path d="M 75 25 Q 75 13 87 13" fill="none" stroke="#FF6B35" stroke-width="2"/>
+</svg>

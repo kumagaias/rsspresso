@@ -18,6 +18,8 @@ provider "aws" {
   region = "us-east-1"
 }
 
+data "aws_caller_identity" "current" {}
+
 # DynamoDB Table
 resource "aws_dynamodb_table" "main" {
   name           = "rsspresso-prd"
@@ -81,6 +83,88 @@ resource "aws_dynamodb_table" "main" {
   }
 }
 
+# One immutable image serves the API and scheduled RSS workers.
+resource "aws_ecr_repository" "lambda" {
+  name                 = "rsspresso-lambda-prd"
+  image_tag_mutability = "MUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+
+  encryption_configuration {
+    encryption_type = "AES256"
+  }
+
+  tags = {
+    Name        = "rsspresso-lambda-prd"
+    Environment = "prd"
+    Project     = "rsspresso"
+  }
+}
+
+resource "aws_ecr_lifecycle_policy" "lambda" {
+  repository = aws_ecr_repository.lambda.name
+
+  policy = jsonencode({
+    rules = [
+      {
+        rulePriority = 1
+        description  = "Keep the five most recent release images"
+        selection = {
+          tagStatus     = "tagged"
+          tagPrefixList = ["release-"]
+          countType     = "imageCountMoreThan"
+          countNumber   = 5
+        }
+        action = { type = "expire" }
+      },
+      {
+        rulePriority = 2
+        description  = "Remove untagged build layers after seven days"
+        selection = {
+          tagStatus   = "untagged"
+          countType   = "sinceImagePushed"
+          countUnit   = "days"
+          countNumber = 7
+        }
+        action = { type = "expire" }
+      }
+    ]
+  })
+}
+
+resource "aws_ecr_repository_policy" "lambda" {
+  repository = aws_ecr_repository.lambda.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid    = "AllowLambdaToReadRsspressoImages"
+      Effect = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"]
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
+        ArnLike = {
+          "aws:SourceArn" = "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:rsspresso-*-prd"
+        }
+      }
+    }]
+  })
+}
+
+data "aws_ecr_image" "lambda" {
+  count          = var.lambda_image_tag == "" ? 0 : 1
+  repository_name = aws_ecr_repository.lambda.name
+  image_tag      = var.lambda_image_tag
+}
+
+locals {
+  api_function_url = var.lambda_image_tag == "" ? aws_lambda_function_url.api.function_url : aws_lambda_function_url.api_ecr[0].function_url
+  scheduler_arn    = var.lambda_image_tag == "" ? aws_lambda_function.scheduler.arn : aws_lambda_function.scheduler_ecr[0].arn
+}
+
 # Lambda Execution Role
 resource "aws_iam_role" "lambda_exec" {
   name = "rsspresso-lambda-exec-prd"
@@ -112,7 +196,8 @@ resource "aws_iam_role_policy" "lambda_dynamodb" {
         "dynamodb:DeleteItem",
         "dynamodb:Query",
         "dynamodb:Scan",
-        "dynamodb:BatchWriteItem"
+        "dynamodb:BatchWriteItem",
+        "dynamodb:TransactWriteItems"
       ]
       Resource = [
         aws_dynamodb_table.main.arn,
@@ -134,7 +219,7 @@ resource "aws_iam_role_policy" "lambda_bedrock" {
         "bedrock:InvokeModel"
       ]
       Resource = [
-        "arn:aws:bedrock:us-west-2::foundation-model/amazon.nova-micro-v1:0"
+        "arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.nova-micro-v1:0"
       ]
     }]
   })
@@ -162,6 +247,11 @@ resource "aws_lambda_function" "api" {
     variables = {
       DYNAMODB_TABLE = aws_dynamodb_table.main.name
       STAGE          = "prd"
+      BEDROCK_REGION = var.aws_region
+      BEDROCK_MODEL_ID = "amazon.nova-micro-v1:0"
+      COGNITO_USER_POOL_ID = aws_cognito_user_pool.rsspresso.id
+      COGNITO_CLIENT_ID = var.cognito_google_login_enabled ? aws_cognito_user_pool_client.web[0].id : ""
+      COGNITO_DOMAIN = var.cognito_google_login_enabled ? "https://${aws_cognito_user_pool_domain.rsspresso.domain}.auth.${var.aws_region}.amazoncognito.com" : ""
     }
   }
 
@@ -172,198 +262,51 @@ resource "aws_lambda_function" "api" {
   }
 }
 
+# PackageType cannot be changed in place. Keep the ZIP function for rollback
+# while Terraform creates the ECR-backed function under a new name.
+resource "aws_lambda_function" "api_ecr" {
+  count            = var.lambda_image_tag == "" ? 0 : 1
+  function_name    = "rsspresso-api-ecr-prd"
+  role             = aws_iam_role.lambda_exec.arn
+  package_type     = "Image"
+  image_uri        = "${aws_ecr_repository.lambda.repository_url}@${data.aws_ecr_image.lambda[0].image_digest}"
+  timeout          = 30
+  memory_size      = 512
+  architectures    = ["x86_64"]
+
+  environment {
+    variables = {
+      DYNAMODB_TABLE   = aws_dynamodb_table.main.name
+      STAGE            = "prd"
+      BEDROCK_REGION   = var.aws_region
+      BEDROCK_MODEL_ID = "amazon.nova-micro-v1:0"
+      COGNITO_USER_POOL_ID = aws_cognito_user_pool.rsspresso.id
+      COGNITO_CLIENT_ID = var.cognito_google_login_enabled ? aws_cognito_user_pool_client.web[0].id : ""
+      COGNITO_DOMAIN = var.cognito_google_login_enabled ? "https://${aws_cognito_user_pool_domain.rsspresso.domain}.auth.${var.aws_region}.amazoncognito.com" : ""
+    }
+  }
+
+  depends_on = [aws_ecr_repository_policy.lambda]
+
+  tags = {
+    Name        = "rsspresso-api-ecr-prd"
+    Environment = "prd"
+    Project     = "rsspresso"
+  }
+}
+
 # Lambda Function URL
 resource "aws_lambda_function_url" "api" {
   function_name      = aws_lambda_function.api.function_name
-  authorization_type = "NONE" # Handled by CloudFront + custom auth
+  authorization_type = var.lambda_image_tag == "" ? "NONE" : "AWS_IAM"
 
-  cors {
-    allow_origins     = ["*"]
-    allow_methods     = ["*"]
-    allow_headers     = ["content-type", "authorization"]
-    max_age          = 86400
-  }
+  # CORS disabled here - CloudFront will handle CORS to avoid duplicate headers
 }
 
-# S3 Bucket for Static Website
-resource "aws_s3_bucket" "web" {
-  bucket = "rsspresso-web-prd"
-
-  tags = {
-    Name        = "rsspresso-web-prd"
-    Environment = "prd"
-    Project     = "rsspresso"
-  }
-}
-
-resource "aws_s3_bucket_public_access_block" "web" {
-  bucket = aws_s3_bucket.web.id
-
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
-}
-
-# CloudFront Origin Access Control
-resource "aws_cloudfront_origin_access_control" "s3" {
-  name                              = "rsspresso-s3-oac"
-  origin_access_control_origin_type = "s3"
-  signing_behavior                  = "always"
-  signing_protocol                  = "sigv4"
-}
-
-# ACM Certificate (us-east-1 for CloudFront)
-resource "aws_acm_certificate" "main" {
-  provider          = aws.us_east_1
-  domain_name       = "rsspresso.kumagaias.com"
-  subject_alternative_names = ["api.rsspresso.kumagaias.com"]
-  validation_method = "DNS"
-
-  lifecycle {
-    create_before_destroy = true
-  }
-
-  tags = {
-    Name        = "rsspresso-prd"
-    Environment = "prd"
-    Project     = "rsspresso"
-  }
-}
-
-# Note: DNS validation records should be added to Route53
-
-# CloudFront Distribution
-resource "aws_cloudfront_distribution" "main" {
-  enabled             = true
-  is_ipv6_enabled     = true
-  default_root_object = "index.html"
-  price_class         = "PriceClass_100" # US, Canada, Europe only (cheapest)
-  
-  aliases = ["rsspresso.kumagaias.com", "api.rsspresso.kumagaias.com"]
-
-  # S3 Origin (Static Website)
-  origin {
-    origin_id   = "s3"
-    domain_name = aws_s3_bucket.web.bucket_regional_domain_name
-    
-    origin_access_control_id = aws_cloudfront_origin_access_control.s3.id
-  }
-
-  # Lambda Origin (API)
-  origin {
-    origin_id   = "api"
-    domain_name = replace(replace(aws_lambda_function_url.api.function_url, "https://", ""), "/", "")
-    
-    custom_origin_config {
-      http_port              = 80
-      https_port             = 443
-      origin_protocol_policy = "https-only"
-      origin_ssl_protocols   = ["TLSv1.2"]
-    }
-  }
-
-  # Default behavior (S3 - Static Website)
-  default_cache_behavior {
-    target_origin_id       = "s3"
-    viewer_protocol_policy = "redirect-to-https"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
-
-    forwarded_values {
-      query_string = false
-      cookies {
-        forward = "none"
-      }
-    }
-
-    min_ttl     = 0
-    default_ttl = 3600
-    max_ttl     = 86400
-  }
-
-  # API behaviors (Lambda)
-  ordered_cache_behavior {
-    path_pattern           = "/mcp"
-    target_origin_id       = "api"
-    viewer_protocol_policy = "https-only"
-    allowed_methods        = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
-
-    forwarded_values {
-      query_string = true
-      headers      = ["Authorization"]
-      cookies {
-        forward = "none"
-      }
-    }
-
-    min_ttl     = 0
-    default_ttl = 0
-    max_ttl     = 0
-  }
-
-  ordered_cache_behavior {
-    path_pattern           = "/v1/*"
-    target_origin_id       = "api"
-    viewer_protocol_policy = "https-only"
-    allowed_methods        = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
-
-    forwarded_values {
-      query_string = true
-      cookies {
-        forward = "none"
-      }
-    }
-
-    min_ttl     = 0
-    default_ttl = 300    # 5 minutes for catalog
-    max_ttl     = 600    # 10 minutes for graveyard
-  }
-
-  viewer_certificate {
-    acm_certificate_arn      = aws_acm_certificate.main.arn
-    ssl_support_method       = "sni-only"
-    minimum_protocol_version = "TLSv1.2_2021"
-  }
-
-  restrictions {
-    geo_restriction {
-      restriction_type = "none"
-    }
-  }
-
-  tags = {
-    Name        = "rsspresso-prd"
-    Environment = "prd"
-    Project     = "rsspresso"
-  }
-}
-
-# S3 Bucket Policy for CloudFront
-resource "aws_s3_bucket_policy" "web" {
-  bucket = aws_s3_bucket.web.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Principal = {
-        Service = "cloudfront.amazonaws.com"
-      }
-      Action   = "s3:GetObject"
-      Resource = "${aws_s3_bucket.web.arn}/*"
-      Condition = {
-        StringEquals = {
-          "AWS:SourceArn" = aws_cloudfront_distribution.main.arn
-        }
-      }
-    }]
-  })
+resource "aws_lambda_function_url" "api_ecr" {
+  count              = var.lambda_image_tag == "" ? 0 : 1
+  function_name      = aws_lambda_function.api_ecr[0].function_name
+  authorization_type = "NONE"
 }
 
 # AWS Budgets Alert
@@ -388,161 +331,5 @@ resource "aws_budgets_budget" "monthly" {
     threshold_type             = "PERCENTAGE"
     notification_type          = "ACTUAL"
     subscriber_email_addresses = [var.alert_email]
-  }
-}
-
-# Lambda Function for Scheduled Tasks
-resource "aws_lambda_function" "scheduler" {
-  s3_bucket        = "rsspresso-lambda-prd-843925270284"
-  s3_key           = "scheduler.zip"
-  function_name    = "rsspresso-scheduler-prd"
-  role            = aws_iam_role.lambda_exec.arn
-  handler         = "scheduler.handler"
-  runtime         = "nodejs20.x"
-  timeout         = 300 # 5 minutes for batch operations
-  memory_size     = 512
-
-  environment {
-    variables = {
-      DYNAMODB_TABLE = aws_dynamodb_table.main.name
-      STAGE          = "prd"
-    }
-  }
-
-  tags = {
-    Name        = "rsspresso-scheduler-prd"
-    Environment = "prd"
-    Project     = "rsspresso"
-  }
-}
-
-# IAM Role for EventBridge Scheduler
-resource "aws_iam_role" "scheduler" {
-  name = "rsspresso-scheduler-prd"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Action = "sts:AssumeRole"
-      Effect = "Allow"
-      Principal = {
-        Service = "scheduler.amazonaws.com"
-      }
-    }]
-  })
-}
-
-resource "aws_iam_role_policy" "scheduler_lambda" {
-  name = "invoke-lambda"
-  role = aws_iam_role.scheduler.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Action = "lambda:InvokeFunction"
-      Resource = aws_lambda_function.scheduler.arn
-    }]
-  })
-}
-
-# EventBridge Scheduler: Fetch feeds (hourly)
-resource "aws_scheduler_schedule" "fetch_feeds" {
-  name       = "rsspresso-fetch-feeds"
-  group_name = "default"
-
-  flexible_time_window {
-    mode = "OFF"
-  }
-
-  schedule_expression = "rate(1 hour)"
-
-  target {
-    arn      = aws_lambda_function.scheduler.arn
-    role_arn = aws_iam_role.scheduler.arn
-
-    input = jsonencode({
-      detail = {
-        taskName = "fetch-feeds"
-      }
-    })
-  }
-}
-
-# EventBridge Scheduler: Health check (daily at 2 AM UTC)
-resource "aws_scheduler_schedule" "health_check" {
-  name       = "rsspresso-health-check"
-  group_name = "default"
-
-  flexible_time_window {
-    mode = "OFF"
-  }
-
-  schedule_expression = "cron(0 2 * * ? *)"
-
-  target {
-    arn      = aws_lambda_function.scheduler.arn
-    role_arn = aws_iam_role.scheduler.arn
-
-    input = jsonencode({
-      detail = {
-        taskName = "health-check"
-      }
-    })
-  }
-}
-
-# EventBridge Scheduler: Resurrect feeds (daily at 3 AM UTC)
-resource "aws_scheduler_schedule" "resurrect_feeds" {
-  name       = "rsspresso-resurrect-feeds"
-  group_name = "default"
-
-  flexible_time_window {
-    mode = "OFF"
-  }
-
-  schedule_expression = "cron(0 3 * * ? *)"
-
-  target {
-    arn      = aws_lambda_function.scheduler.arn
-    role_arn = aws_iam_role.scheduler.arn
-
-    input = jsonencode({
-      detail = {
-        taskName = "resurrect-feeds"
-      }
-    })
-  }
-}
-
-# Route 53 Records for Custom Domain
-data "aws_route53_zone" "main" {
-  name         = "kumagaias.com"
-  private_zone = false
-}
-
-# A Record for rsspresso.kumagaias.com -> CloudFront
-resource "aws_route53_record" "web" {
-  zone_id = data.aws_route53_zone.main.zone_id
-  name    = "rsspresso.kumagaias.com"
-  type    = "A"
-
-  alias {
-    name                   = aws_cloudfront_distribution.main.domain_name
-    zone_id                = aws_cloudfront_distribution.main.hosted_zone_id
-    evaluate_target_health = false
-  }
-}
-
-# A Record for api.rsspresso.kumagaias.com -> CloudFront
-resource "aws_route53_record" "api" {
-  zone_id = data.aws_route53_zone.main.zone_id
-  name    = "api.rsspresso.kumagaias.com"
-  type    = "A"
-
-  alias {
-    name                   = aws_cloudfront_distribution.main.domain_name
-    zone_id                = aws_cloudfront_distribution.main.hosted_zone_id
-    evaluate_target_health = false
   }
 }

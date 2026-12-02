@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" fill="#FFF5EE" rx="4"/>
+  
+  <!-- Coffee cup -->
+  <path d="M 8 10 L 8 22 Q 8 24 10 24 L 18 24 Q 20 24 20 22 L 20 10 Z" 
+        fill="#D2691E" stroke="#8B4513" stroke-width="1"/>
+  
+  <!-- Cup handle -->
+  <path d="M 20 13 Q 24 13 24 16 Q 24 19 20 19" 
+        fill="none" stroke="#8B4513" stroke-width="1"/>
+  
+  <!-- RSS waves -->
+  <circle cx="12" cy="16" r="1.5" fill="#FF6B35"/>
+  <path d="M 12 16 Q 12 12 16 12" 
+        fill="none" stroke="#FF6B35" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M 12 16 Q 12 10 18 10" 
+        fill="none" stroke="#FF6B35" stroke-width="1.2" stroke-linecap="round"/>
+  
+  <!-- Steam -->
+  <path d="M 11 7 Q 12 5 11 3" 
+        fill="none" stroke="#999" stroke-width="0.8" stroke-linecap="round" opacity="0.5"/>
+  <path d="M 16 8 Q 17 6 16 4" 
+        fill="none" stroke="#999" stroke-width="0.8" stroke-linecap="round" opacity="0.5"/>
+</svg>

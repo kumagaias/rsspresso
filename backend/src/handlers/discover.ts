@@ -3,30 +3,39 @@
  */
 
 import { discoverFeeds, fetchFeed } from '../lib/feed-discovery.js';
+import { createHash } from 'node:crypto';
 import { detectLanguage, extractTopics } from '../lib/feed-parser.js';
 import { normalizeURL } from '../lib/ssrf.js';
-import { v4 as uuidv4 } from 'uuid';
-import * as crypto from 'crypto';
+import { saveFeedToCatalog } from '../lib/feed-catalog.js';
 import {
-  getFeedMetadata,
-  createFeedMetadata,
   getItem,
+  getFeedMetadata,
   putItem,
   updateItem,
 } from '../lib/dynamodb.js';
-import { checkQuota, incrementQuota } from '../lib/auth.js';
+import { consumeRateLimit } from '../lib/rateLimit.js';
+
+export class FeedInputError extends Error {
+  constructor() {
+    super('The URL did not return a valid RSS or Atom feed');
+    this.name = 'FeedInputError';
+  }
+}
 
 /**
  * discover_feeds tool
  */
 export async function handleDiscoverFeeds(url: string, userId: string) {
-  // Check quota
-  const quota = await checkQuota(userId, 'discover');
-  if (!quota.allowed) {
-    throw new Error('Daily discovery quota exceeded. Try again tomorrow.');
-  }
+  // Admin bypass: skip quota check for admin users
+  const isAdmin = userId === process.env.ADMIN_USER_ID;
 
-  await incrementQuota(userId, 'discover');
+  if (!isAdmin) {
+    // Check quota for regular users
+    const quota = await consumeRateLimit('discover_daily', userId, 50, 24 * 60 * 60 * 1000);
+    if (!quota.allowed) {
+      throw new Error('Daily discovery quota exceeded. Try again tomorrow.');
+    }
+  }
 
   const feeds = await discoverFeeds(url);
 
@@ -50,95 +59,37 @@ export async function handleSubmitFeed(
   topics: string[],
   userId: string
 ) {
-  // Check quota
-  const quota = await checkQuota(userId, 'submit');
-  if (!quota.allowed) {
-    throw new Error('Daily submission quota exceeded. Try again tomorrow.');
+  // Admin bypass: skip quota check for admin users
+  const isAdmin = userId === process.env.ADMIN_USER_ID;
+
+  if (!isAdmin) {
+    // Check quota for regular users
+    const quota = await consumeRateLimit('submit_daily', userId, 10, 24 * 60 * 60 * 1000);
+    if (!quota.allowed) {
+      throw new Error('Daily submission quota exceeded. Try again tomorrow.');
+    }
   }
 
-  await incrementQuota(userId, 'submit');
-
-  // Fetch and validate feed
   const feed = await fetchFeed(url);
-
-  // Normalize URL
-  const normalizedUrl = normalizeURL(url);
-  const urlHash = crypto.createHash('sha256').update(normalizedUrl).digest('hex');
-
-  // Check if feed already exists
-  const existing = await getItem(`URL#${urlHash}`, 'FEED');
-  if (existing) {
-    return {
-      feedId: existing.feedId,
-      message: 'Feed already exists in catalog',
-      existing: true,
-    };
-  }
-
-  // Create new feed
-  const feedId = uuidv4();
-
-  // Auto-detect language and topics if not provided
-  const lang = detectLanguage(feed);
   const autoTopics = extractTopics(feed);
-  const finalTopics = topics.length > 0 ? topics : autoTopics;
-
-  // Create feed metadata
-  await createFeedMetadata(feedId, {
-    url: normalizedUrl,
-    siteUrl: feed.link,
-    title: feed.title,
-    type: 'discovered',
-    topics: finalTopics,
-    lang,
-    status: 'healthy',
-    subscriberCount: 0,
-    lastFetched: Date.now(),
-    lastItemAt: feed.items[0]?.published || Date.now(),
-    failCount: 0,
-    flags: [],
-  });
-
-  // Create URL mapping
-  await putItem({
-    PK: `URL#${urlHash}`,
-    SK: 'FEED',
-    feedId,
-    url: normalizedUrl,
-  });
-
-  // Create topic indexes
-  for (const topic of finalTopics) {
-    await putItem({
-      PK: `TOPIC#${topic}`,
-      SK: `FEED#100#${feedId}`, // Health score 100 for new feeds
-      TopicPK: `TOPIC#${topic}`, // For GSI2
-      HealthSK: `HEALTH#100#${feedId}`, // For GSI2
-      feedId,
-      title: feed.title,
-      subscriberCount: 0,
-    });
-  }
-
-  // Create status index
-  await putItem({
-    PK: 'STATUS#healthy',
-    SK: `FEED#${Date.now()}#${feedId}`,
-    StatusPK: 'STATUS#healthy', // For GSI3
-    TimeSK: `TIME#${Date.now()}#${feedId}`, // For GSI3
-    feedId,
-    title: feed.title,
-    url: normalizedUrl,
-  });
+  const saved = await saveFeedToCatalog(url, feed, topics.length > 0 ? topics : autoTopics);
 
   return {
-    feedId,
-    title: feed.title,
-    topics: finalTopics,
-    language: lang,
-    message: 'Feed added to catalog',
-    existing: false,
+    ...saved,
+    language: detectLanguage(feed),
+    message: saved.existing ? 'Feed already exists in catalog' : 'Feed added to catalog',
   };
+}
+
+export async function handlePublicAddFeed(url: string, topics: string[]) {
+  const normalizedUrl = normalizeURL(url);
+  let feed;
+  try {
+    feed = await fetchFeed(normalizedUrl);
+  } catch {
+    throw new FeedInputError();
+  }
+  return saveFeedToCatalog(normalizedUrl, feed, topics);
 }
 
 /**
@@ -150,13 +101,13 @@ export async function handleSubscribe(feedIdOrUrl: string, userId: string) {
   // If URL provided, look up feedId
   if (feedIdOrUrl.startsWith('http')) {
     const normalizedUrl = normalizeURL(feedIdOrUrl);
-    const urlHash = crypto.createHash('sha256').update(normalizedUrl).digest('hex');
+    const urlHash = createHash('sha256').update(normalizedUrl).digest('hex');
     const urlMapping = await getItem(`URL#${urlHash}`, 'FEED');
-    
+
     if (!urlMapping) {
       throw new Error('Feed not found in catalog. Try using submit_feed first.');
     }
-    
+
     feedId = urlMapping.feedId;
   }
 
@@ -207,13 +158,13 @@ export async function handleUnsubscribe(feedIdOrUrl: string, userId: string) {
   // If URL provided, look up feedId
   if (feedIdOrUrl.startsWith('http')) {
     const normalizedUrl = normalizeURL(feedIdOrUrl);
-    const urlHash = crypto.createHash('sha256').update(normalizedUrl).digest('hex');
+    const urlHash = createHash('sha256').update(normalizedUrl).digest('hex');
     const urlMapping = await getItem(`URL#${urlHash}`, 'FEED');
-    
+
     if (!urlMapping) {
       throw new Error('Feed not found');
     }
-    
+
     feedId = urlMapping.feedId;
   }
 
@@ -255,11 +206,11 @@ export async function handleListSubscriptions(userId: string) {
   );
 
   const subscriptions = [];
-  
+
   for (const sub of items) {
     const feedId = sub.SK.replace('SUB#', '');
     const feed = await getFeedMetadata(feedId);
-    
+
     if (feed) {
       subscriptions.push({
         feedId,

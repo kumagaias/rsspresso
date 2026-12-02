@@ -1,188 +1,127 @@
-/**
- * Chat Handler - Bedrock-powered chat interface
- * 
- * Public endpoint (no API key required) with rate limiting
- */
+import { handleSearchCatalog } from './catalog.js';
+import { discoverFeeds } from '../lib/feed-discovery.js';
+import { createChatPlan } from '../lib/chat-ai.js';
 
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
-import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
+const MAX_FEEDS = 6;
 
-const dynamodb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
-const bedrock = new BedrockRuntimeClient({ region: 'us-west-2' }); // Oregon region (Bedrock available)
-const TABLE_NAME = process.env.DYNAMODB_TABLE || 'rsspresso-prd';
-
-// Rate limit: 10 requests per IP per hour
-const RATE_LIMIT = 10;
-const RATE_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-
-interface ChatRequest {
-  message: string;
-  conversation_id?: string;
-}
-
-interface ChatResponse {
+export interface ChatResponse {
   response: string;
-  conversation_id: string;
-  feeds?: any[];
-  articles?: any[];
+  action: 'answer' | 'search' | 'discover';
+  feeds: Array<{
+    title: string;
+    url: string;
+    description: string;
+    topics: string[];
+    verified: boolean;
+  }>;
+  topics: string[];
 }
 
-/**
- * Check rate limit for IP address
- */
-async function checkRateLimit(ipAddress: string): Promise<boolean> {
-  const now = Date.now();
-  const windowStart = now - RATE_WINDOW_MS;
-  
-  const result = await dynamodb.send(new QueryCommand({
-    TableName: TABLE_NAME,
-    KeyConditionExpression: 'PK = :pk AND SK > :windowStart',
-    ExpressionAttributeValues: {
-      ':pk': `RATE_LIMIT#${ipAddress}`,
-      ':windowStart': `TIMESTAMP#${windowStart}`,
-    },
-  }));
-  
-  const requestCount = result.Items?.length || 0;
-  
-  if (requestCount >= RATE_LIMIT) {
-    return false; // Rate limit exceeded
-  }
-  
-  // Record this request
-  await dynamodb.send(new PutCommand({
-    TableName: TABLE_NAME,
-    Item: {
-      PK: `RATE_LIMIT#${ipAddress}`,
-      SK: `TIMESTAMP#${now}`,
-      ttl: Math.floor((now + RATE_WINDOW_MS) / 1000), // Auto-delete after window
-    },
-  }));
-  
-  return true;
-}
-
-/**
- * Search catalog (helper)
- */
-async function searchCatalog(topic: string, limit = 5): Promise<any[]> {
-  const result = await dynamodb.send(new QueryCommand({
-    TableName: TABLE_NAME,
-    IndexName: 'GSI2-TopicIndex',
-    KeyConditionExpression: 'TopicPK = :topicPK',
-    ExpressionAttributeValues: {
-      ':topicPK': `TOPIC#${topic.toLowerCase()}`,
-    },
-    Limit: limit,
-  }));
-  
-  return result.Items || [];
-}
-
-/**
- * Call Bedrock Amazon Nova for chat
- */
-async function callBedrock(userMessage: string, systemPrompt: string): Promise<string> {
-  const payload = {
-    messages: [
-      {
-        role: 'user',
-        content: [
-          {
-            text: systemPrompt + '\n\n' + userMessage,
-          },
-        ],
-      },
-    ],
-    inferenceConfig: {
-      maxTokens: 512,
-      temperature: 0.7,
-    },
-  };
-  
-  const command = new InvokeModelCommand({
-    modelId: 'amazon.nova-micro-v1:0', // Amazon Nova Micro (free tier)
-    contentType: 'application/json',
-    accept: 'application/json',
-    body: JSON.stringify(payload),
-  });
-  
-  const response = await bedrock.send(command);
-  const responseBody = JSON.parse(new TextDecoder().decode(response.body));
-  
-  return responseBody.output.message.content[0].text.trim();
-}
-
-/**
- * Process chat message with Bedrock
- */
-export async function handleChat(body: ChatRequest, ipAddress: string): Promise<ChatResponse> {
-  // Check rate limit
-  const allowed = await checkRateLimit(ipAddress);
-  if (!allowed) {
-    throw new Error('Rate limit exceeded. Please try again later.');
-  }
-  
-  const { message } = body;
-  const conversationId = body.conversation_id || `conv_${Date.now()}`;
-  
-  // Determine intent
-  const lowerMessage = message.toLowerCase();
-  
-  // System prompt
-  const systemPrompt = `You are rsspresso, an AI assistant for RSS feed discovery and management.
-
-Your capabilities:
-- Search the RSS feed catalog by topic (programming, rust, javascript, python, ai, web, etc.)
-- Discover RSS feeds from website URLs
-- Provide information about RSS feeds and feed health
-
-Guidelines:
-- Be concise and helpful
-- If asked to search feeds, extract the topic and search the catalog
-- If given a URL, acknowledge it and suggest discovery
-- Always provide actionable responses
-- Keep responses under 150 words
-
-Current user message: "${message}"
-
-If this is a feed search query, respond with ONLY: SEARCH_CATALOG:<topic>
-If this is a URL discovery query, respond with ONLY: DISCOVER_URL:<url>
-Otherwise, respond conversationally.`;
-
-  // Get Bedrock response
-  const bedrockResponse = await callBedrock(message, systemPrompt);
-  
-  // Check for structured responses
-  if (bedrockResponse.startsWith('SEARCH_CATALOG:')) {
-    const topic = bedrockResponse.split(':')[1].trim();
-    const feeds = await searchCatalog(topic, 5);
-    
+export async function handleChat(
+  message: string,
+  language: 'en' | 'ja'
+): Promise<ChatResponse> {
+  const directUrl = extractUrl(message);
+  if (directUrl) {
+    const feeds = await discoverAndVerify([directUrl], []);
     return {
-      response: `Found ${feeds.length} feeds about "${topic}":`,
-      conversation_id: conversationId,
-      feeds: feeds.map(f => ({
-        title: f.title,
-        url: f.url,
-        description: f.description,
-        topics: f.topics,
-        language: f.language,
-      })),
+      response: feeds.length
+        ? language === 'ja'
+          ? 'RSS/Atom として確認できたフィードです。追加すると公開カタログに保存されます。'
+          : 'These feeds passed RSS/Atom validation. Add one to save it in the public catalog.'
+        : language === 'ja'
+          ? 'このサイトから有効な RSS/Atom フィードを確認できませんでした。別の URL を試してください。'
+          : 'I could not verify an RSS or Atom feed at that site. Try another URL.',
+      action: 'discover',
+      feeds,
+      topics: [],
     };
   }
-  
-  if (bedrockResponse.startsWith('DISCOVER_URL:')) {
-    const url = bedrockResponse.split(':')[1].trim();
-    return {
-      response: `To discover feeds from ${url}, I'll need to check the website. This feature is available through the MCP interface. Would you like to set up MCP access?`,
-      conversation_id: conversationId,
-    };
+
+  const plan = await createChatPlan(message, language);
+  const topics = plan.topics;
+  const feeds = new Map<string, ChatResponse['feeds'][number]>();
+
+  if (plan.intent === 'search') {
+    const catalogResults = await Promise.allSettled(
+      topics.slice(0, 3).map(topic => handleSearchCatalog(topic, language, 5))
+    );
+    for (const result of catalogResults) {
+      if (result.status !== 'fulfilled') continue;
+      for (const feed of result.value.feeds || []) {
+        if (typeof feed.url !== 'string' || feeds.size >= MAX_FEEDS) continue;
+        feeds.set(feed.url, {
+          title: String(feed.title || 'Untitled Feed').slice(0, 200),
+          url: feed.url,
+          description: String(feed.description || '').slice(0, 500),
+          topics: Array.isArray(feed.topics) ? feed.topics.slice(0, 5) : topics,
+          verified: true,
+        });
+      }
+    }
   }
-  
-  // Regular conversational response
-  return {
-    response: bedrockResponse,
-    conversation_id: conversationId,
-  };
+
+  if (plan.intent === 'discover') {
+    const discovered = await discoverAndVerify(plan.websiteUrls, topics);
+    for (const feed of discovered) {
+      if (feeds.size >= MAX_FEEDS) break;
+      feeds.set(feed.url, feed);
+    }
+  }
+
+  let response = plan.reply;
+  if (plan.intent === 'search' && feeds.size === 0) {
+    response += language === 'ja'
+      ? '\n\n新しいフィードを探す場合は「新しいフィードを探して」と聞くか、サイト URL を送ってください。'
+      : '\n\nTo find new feeds, ask me to discover sources or send a website URL.';
+  } else if (plan.intent === 'discover' && feeds.size > 0) {
+    response += language === 'ja'
+      ? '\n\nRSS/Atom として確認できた候補です。追加すると公開カタログに保存されます。'
+      : '\n\nThese are the candidates that passed RSS/Atom validation. Add one to save it in the public catalog.';
+  } else if (plan.intent === 'discover' && feeds.size === 0) {
+    response += language === 'ja'
+      ? '\n\n有効なフィードを確認できませんでした。サイト URL を指定してみてください。'
+      : '\n\nI could not verify a feed. Try providing a publisher website URL.';
+  }
+
+  return { response, action: plan.intent, feeds: [...feeds.values()], topics };
+}
+
+async function discoverAndVerify(
+  websiteUrls: string[],
+  topics: string[]
+): Promise<ChatResponse['feeds']> {
+  const results = await Promise.allSettled(websiteUrls.slice(0, 4).map(url => discoverFeeds(url)));
+  const feeds = new Map<string, ChatResponse['feeds'][number]>();
+
+  for (const result of results) {
+    if (result.status !== 'fulfilled') continue;
+    for (const feed of result.value) {
+      if (!feed.valid || !feed.url || feeds.size >= MAX_FEEDS) continue;
+      feeds.set(feed.url, {
+        title: String(feed.title || 'Untitled Feed').slice(0, 200),
+        url: feed.url,
+        description: String(feed.description || '').slice(0, 500),
+        topics,
+        verified: true,
+      });
+    }
+  }
+
+  return [...feeds.values()];
+}
+
+function extractUrl(message: string): string | null {
+  const match = message.match(/https?:\/\/[^\s<>"'`]+/i);
+  if (!match) return null;
+  const candidate = match[0].replace(/[.,;!?)}\]。、]+$/, '');
+  if (candidate.length > 2048) return null;
+
+  try {
+    const url = new URL(candidate);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
 }

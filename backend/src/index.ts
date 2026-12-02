@@ -1,456 +1,220 @@
-/**
- * rsspresso Lambda Function
- * 
- * Handles:
- * - MCP JSON-RPC endpoint (/mcp)
- * - Public APIs (/v1/*)
- */
-
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
-import { authenticate, createUser } from './lib/auth.js';
+import { issueApiKeyForUser } from './lib/auth.js';
 import {
-  handleDiscoverFeeds,
-  handleSubmitFeed,
-  handleSubscribe,
-  handleUnsubscribe,
-  handleListSubscriptions,
-} from './handlers/discover.js';
+  consumeRateLimit,
+  RateLimitStoreUnavailableError,
+} from './lib/rateLimit.js';
 import {
-  handleGetDigest,
-  handleSetInterests,
-  handleGetInterests,
-} from './handlers/digest.js';
-import {
-  handleSearchCatalog,
-  handleCatalogAPI,
-  handleGraveyardAPI,
-  handleReportFeed,
-} from './handlers/catalog.js';
-import {
-  handleCheckFeedHealth,
-  handleResurrectFeed,
-} from './handlers/health.js';
+  getClientIp,
+  HttpError,
+  jsonResponse,
+  originIsAllowed,
+  parseJsonBody,
+  preflightResponse,
+} from './lib/http.js';
 import { handleChat } from './handlers/chat.js';
+import { handleMcp } from './handlers/mcp.js';
+import { FeedInputError, handlePublicAddFeed } from './handlers/discover.js';
+import { handleCatalogAPI, handleGraveyardAPI } from './handlers/catalog.js';
+import { ChatAiUnavailableError } from './lib/chat-ai.js';
+import { publicCognitoConfig, requireCognitoUser } from './lib/cognito.js';
+import { ApiKeyRotationConflictError, getUserProfile } from './lib/dynamodb.js';
 
-/**
- * CORS headers
- */
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
+const HOUR_MS = 60 * 60 * 1000;
 
-/**
- * MCP Tool definitions
- */
-const MCP_TOOLS = [
-  {
-    name: 'search_catalog',
-    description: 'Search the rsspresso feed catalog by topic and language. Call this BEFORE web search to find existing verified feeds.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        topic: { type: 'string', description: 'Topic to search (e.g., "programming", "rust", "ai")' },
-        lang: { type: 'string', description: 'Language code (e.g., "en", "ja")' },
-        limit: { type: 'number', description: 'Maximum results' },
-      },
-    },
-  },
-  {
-    name: 'discover_feeds',
-    description: 'Discover RSS/Atom feeds from a website URL. Checks HTML links, common paths, and sitemaps.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        url: { type: 'string', description: 'Website URL to search for feeds' },
-      },
-      required: ['url'],
-    },
-  },
-  {
-    name: 'submit_feed',
-    description: 'Submit a validated feed to the public catalog. Auto-detects language and topics.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        url: { type: 'string', description: 'Feed URL' },
-        topics: { type: 'array', items: { type: 'string' }, description: 'Topics (optional)' },
-      },
-      required: ['url'],
-    },
-  },
-  {
-    name: 'subscribe',
-    description: 'Subscribe to a feed (by ID or URL)',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        feed_id_or_url: { type: 'string', description: 'Feed ID or URL' },
-      },
-      required: ['feed_id_or_url'],
-    },
-  },
-  {
-    name: 'unsubscribe',
-    description: 'Unsubscribe from a feed',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        feed_id_or_url: { type: 'string', description: 'Feed ID or URL' },
-      },
-      required: ['feed_id_or_url'],
-    },
-  },
-  {
-    name: 'list_subscriptions',
-    description: 'List all subscribed feeds with their health status',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-    },
-  },
-  {
-    name: 'set_interests',
-    description: 'Set interest keywords for filtering articles',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        keywords: { type: 'array', items: { type: 'string' }, description: 'Interest keywords' },
-      },
-      required: ['keywords'],
-    },
-  },
-  {
-    name: 'get_interests',
-    description: 'Get current interest keywords',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-    },
-  },
-  {
-    name: 'get_digest',
-    description: 'Get filtered unread articles matching your interests. Each article includes reason-why explanation.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        since: { type: 'number', description: 'Unix timestamp to filter articles after' },
-        limit: { type: 'number', description: 'Maximum articles' },
-        budget_tokens: { type: 'number', description: 'Token budget for response' },
-      },
-    },
-  },
-  {
-    name: 'report_feed',
-    description: 'Report a feed for abuse or spam',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        feed_id: { type: 'string', description: 'Feed ID' },
-        reason: { type: 'string', description: 'Reason for report' },
-      },
-      required: ['feed_id', 'reason'],
-    },
-  },
-  {
-    name: 'check_feed_health',
-    description: 'Check the health status of a feed (healthy/stale/failing/dead/revived)',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        feed_id_or_url: { type: 'string', description: 'Feed ID or URL' },
-      },
-      required: ['feed_id_or_url'],
-    },
-  },
-  {
-    name: 'resurrect_feed',
-    description: 'Attempt to resurrect a dead or failing feed using multiple strategies',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        feed_id_or_url: { type: 'string', description: 'Feed ID or URL' },
-      },
-      required: ['feed_id_or_url'],
-    },
-  },
-];
-
-/**
- * Handle MCP tool call
- */
-async function handleToolCall(toolName: string, args: any, userId: string): Promise<any> {
-  switch (toolName) {
-    case 'search_catalog':
-      return await handleSearchCatalog(args.topic, args.lang, args.limit || 20);
-    case 'discover_feeds':
-      return await handleDiscoverFeeds(args.url, userId);
-    case 'submit_feed':
-      return await handleSubmitFeed(args.url, args.topics || [], userId);
-    case 'subscribe':
-      return await handleSubscribe(args.feed_id_or_url, userId);
-    case 'unsubscribe':
-      return await handleUnsubscribe(args.feed_id_or_url, userId);
-    case 'list_subscriptions':
-      return await handleListSubscriptions(userId);
-    case 'set_interests':
-      return await handleSetInterests(userId, args.keywords);
-    case 'get_interests':
-      return await handleGetInterests(userId);
-    case 'get_digest':
-      return await handleGetDigest(userId, {
-        since: args.since,
-        limit: args.limit || 20,
-        budget_tokens: args.budget_tokens || 2000,
-      });
-    case 'report_feed':
-      return await handleReportFeed(args.feed_id, args.reason, userId);
-    case 'check_feed_health':
-      return await handleCheckFeedHealth(args.feed_id_or_url, userId);
-    case 'resurrect_feed':
-      return await handleResurrectFeed(args.feed_id_or_url, userId);
-    default:
-      throw new Error(`Unknown tool: ${toolName}`);
+class RateLimitExceededError extends Error {
+  constructor(
+    public readonly scope: string,
+    public readonly limit: number,
+    public readonly resetAt: number
+  ) {
+    super('Rate limit exceeded');
+    this.name = 'RateLimitExceededError';
   }
 }
 
-/**
- * Handle MCP endpoint
- */
-async function handleMCP(
-  event: APIGatewayProxyEventV2
-): Promise<APIGatewayProxyResultV2> {
-  // Extract API key from Authorization header
-  const authHeader = event.headers.authorization || event.headers.Authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return {
-      statusCode: 401,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ error: 'Missing or invalid Authorization header' }),
-    };
-  }
-
-  const apiKey = authHeader.substring(7);
-  const userId = await authenticate(apiKey);
-
-  if (!userId) {
-    return {
-      statusCode: 401,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ error: 'Invalid API key' }),
-    };
-  }
-
-  const body = event.body ? JSON.parse(event.body) : {};
-
-  try {
-    // Handle JSON-RPC methods
-    if (body.method === 'tools/list') {
-      return {
-        statusCode: 200,
-        headers: {
-          ...CORS_HEADERS,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: body.id,
-          result: { tools: MCP_TOOLS },
-        }),
-      };
-    }
-
-    if (body.method === 'tools/call') {
-      const { name, arguments: args } = body.params || {};
-      const result = await handleToolCall(name, args || {}, userId);
-
-      return {
-        statusCode: 200,
-        headers: {
-          ...CORS_HEADERS,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: body.id,
-          result: {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(result, null, 2),
-              },
-            ],
-          },
-        }),
-      };
-    }
-
-    if (body.method === 'initialize') {
-      return {
-        statusCode: 200,
-        headers: {
-          ...CORS_HEADERS,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: body.id,
-          result: {
-            protocolVersion: '2024-11-05',
-            capabilities: { tools: {} },
-            serverInfo: {
-              name: 'rsspresso',
-              version: '1.0.0',
-            },
-          },
-        }),
-      };
-    }
-
-    throw new Error(`Unknown method: ${body.method}`);
-  } catch (error: any) {
-    return {
-      statusCode: 500,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: body.id || null,
-        error: { code: -32603, message: error.message },
-      }),
-    };
-  }
-}
-
-/**
- * Handle key generation (POST /v1/keys)
- */
-async function handleKeyGeneration(
-  event: APIGatewayProxyEventV2
-): Promise<APIGatewayProxyResultV2> {
-  // Rate limiting by IP (simplified - should use DynamoDB or cache)
-  // For now, just create user
-
-  try {
-    const { userId, apiKey } = await createUser();
-
-    return {
-      statusCode: 200,
-      headers: {
-        ...CORS_HEADERS,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        key: apiKey,
-        message: 'API key generated. Store it safely - it will not be shown again.',
-      }),
-    };
-  } catch (error: any) {
-    return {
-      statusCode: 500,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ error: error.message }),
-    };
-  }
-}
-
-/**
- * Lambda handler
- */
 export async function handler(
   event: APIGatewayProxyEventV2
 ): Promise<APIGatewayProxyResultV2> {
-  console.log('Event:', JSON.stringify(event, null, 2));
+  const path = event.rawPath || event.requestContext.http.path;
+  const method = event.requestContext.http.method.toUpperCase();
 
-  const path = event.requestContext.http.path;
-  const method = event.requestContext.http.method;
-
-  // Handle CORS preflight
-  if (method === 'OPTIONS') {
-    return {
-      statusCode: 200,
-      headers: CORS_HEADERS,
-      body: '',
-    };
-  }
+  if (!originIsAllowed(event)) return jsonResponse(event, 403, { error: 'Origin not allowed' });
+  if (method === 'OPTIONS') return preflightResponse(event);
 
   try {
-    // Route requests
-    if (path === '/mcp' && method === 'POST') {
-      return handleMCP(event);
+    if (path === '/mcp' && method === 'POST') return await handleMcp(event);
+
+    if (path === '/v1/auth/config' && method === 'GET') {
+      return jsonResponse(event, 200, publicCognitoConfig(), { 'Cache-Control': 'public, max-age=300' });
     }
 
-    if (path === '/v1/keys' && method === 'POST') {
-      return handleKeyGeneration(event);
+    if (path === '/v1/keys' && (method === 'GET' || method === 'POST')) {
+      const userId = await requireCognitoUser(event);
+      if (method === 'GET') {
+        const profile = await getUserProfile(userId);
+        return jsonResponse(event, 200, {
+          hasKey: Boolean(profile?.apiKeyId),
+          issuedAt: profile?.apiKeyIssuedAt || null,
+        });
+      }
+
+      await applyRateLimit(event, 'keygen_ip', 10);
+      await applyScopedRateLimit('keygen_user', userId, 3);
+      const { apiKey, issuedAt } = await issueApiKeyForUser(userId);
+      return jsonResponse(event, 201, {
+        key: apiKey,
+        issuedAt,
+        message: 'New token issued. The previous token has been revoked; this token will only be shown once.',
+      });
     }
 
     if (path === '/v1/catalog' && method === 'GET') {
       const query = event.queryStringParameters || {};
+      const topic = query.topic?.trim();
+      if (topic && topic.length > 80) throw new HttpError('Topic is too long', 400);
+      const lang = query.lang;
+      if (lang && !['en', 'ja'].includes(lang)) throw new HttpError('Unsupported language', 400);
       const result = await handleCatalogAPI({
-        topic: query.topic,
-        lang: query.lang,
-        limit: query.limit ? parseInt(query.limit) : undefined,
+        topic,
+        lang,
+        limit: parseLimit(query.limit, 100),
         offset: query.offset,
       });
-
-      return {
-        statusCode: 200,
-        headers: {
-          ...CORS_HEADERS,
-          'Content-Type': 'application/json',
-          'Cache-Control': 'public, max-age=300', // 5 minutes
-        },
-        body: JSON.stringify(result),
-      };
+      return jsonResponse(event, 200, result, { 'Cache-Control': 'public, max-age=300' });
     }
 
     if (path === '/v1/graveyard' && method === 'GET') {
       const query = event.queryStringParameters || {};
       const result = await handleGraveyardAPI({
-        limit: query.limit ? parseInt(query.limit) : undefined,
+        limit: parseLimit(query.limit, 100),
         offset: query.offset,
       });
-
-      return {
-        statusCode: 200,
-        headers: {
-          ...CORS_HEADERS,
-          'Content-Type': 'application/json',
-          'Cache-Control': 'public, max-age=600', // 10 minutes
-        },
-        body: JSON.stringify(result),
-      };
+      return jsonResponse(event, 200, result, { 'Cache-Control': 'public, max-age=600' });
     }
 
     if (path === '/v1/chat' && method === 'POST') {
-      const body = event.body ? JSON.parse(event.body) : {};
-      const ipAddress = event.requestContext.http.sourceIp || 'unknown';
-      
-      const result = await handleChat(body, ipAddress);
-
-      return {
-        statusCode: 200,
-        headers: {
-          ...CORS_HEADERS,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(result),
-      };
+      const body = parseJsonBody(event, 4 * 1024);
+      assertAllowedKeys(body, ['message', 'language']);
+      const message = requiredString(body.message, 1000);
+      const language = body.language === undefined ? inferLanguage(message) : languageValue(body.language);
+      await applyRateLimit(event, 'chat', 10);
+      await applyScopedRateLimit('chat_total', 'all', 1000);
+      return jsonResponse(event, 200, await handleChat(message, language));
     }
 
-    // Not found
-    return {
-      statusCode: 404,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ error: 'Not found' }),
-    };
-  } catch (error: any) {
-    console.error('Error:', error);
+    if (path === '/v1/feeds' && method === 'POST') {
+      const body = parseJsonBody(event, 4 * 1024);
+      assertAllowedKeys(body, ['url', 'topics']);
+      const url = httpUrl(body.url);
+      const topics = freeFormStrings(body.topics, 5, 80);
+      await applyRateLimit(event, 'feed_add', 10);
+      await applyScopedRateLimit('feed_add_total', 'all', 1000);
+      return jsonResponse(event, 201, await handlePublicAddFeed(url, topics));
+    }
 
-    return {
-      statusCode: 500,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ error: 'Internal server error' }),
-    };
+    return jsonResponse(event, 404, { error: 'Not found' });
+  } catch (error) {
+    if (error instanceof ApiKeyRotationConflictError) return jsonResponse(event, 409, { error: 'Token changed during issuance. Reload and try again.' });
+    if (error instanceof HttpError) return jsonResponse(event, error.statusCode, { error: error.message });
+    if (error instanceof FeedInputError) return jsonResponse(event, 422, { error: error.message });
+    if (error instanceof ChatAiUnavailableError || error instanceof RateLimitStoreUnavailableError) {
+      return jsonResponse(event, 503, { error: 'Service temporarily unavailable. Please retry shortly.' });
+    }
+
+    if (error instanceof RateLimitExceededError) {
+      return rateLimitedResponse(event, error.scope, error.limit, error.resetAt);
+    }
+    console.error(JSON.stringify({
+      requestId: event.requestContext.requestId,
+      path,
+      method,
+      stage: 'api_request_failed',
+      errorType: error instanceof Error ? error.name : 'UnknownError',
+    }));
+    return jsonResponse(event, 500, { error: 'Internal server error' });
+  }
+}
+
+async function applyRateLimit(
+  event: APIGatewayProxyEventV2,
+  scope: string,
+  limit: number
+): Promise<void> {
+  await applyScopedRateLimit(scope, getClientIp(event), limit);
+}
+
+async function applyScopedRateLimit(scope: string, identity: string, limit: number): Promise<void> {
+  const result = await consumeRateLimit(scope, identity, limit, HOUR_MS);
+  if (!result.allowed) throw new RateLimitExceededError(scope, limit, result.resetAt);
+}
+
+function rateLimitedResponse(
+  event: APIGatewayProxyEventV2,
+  scope: string,
+  limit: number,
+  resetAt: number
+): APIGatewayProxyResultV2 {
+  const retryAfter = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
+  return jsonResponse(event, 429, {
+    error: scope === 'chat'
+      ? 'Chat limit reached. Please try again later.'
+      : 'Request limit reached. Please try again later.',
+  }, {
+    'X-RateLimit-Limit': String(limit),
+    'X-RateLimit-Remaining': '0',
+    'X-RateLimit-Reset': String(Math.floor(resetAt / 1000)),
+    'Retry-After': String(retryAfter),
+  });
+}
+
+function parseLimit(value: string | undefined, fallback: number): number {
+  if (value === undefined) return fallback;
+  if (!/^\d{1,3}$/.test(value)) throw new HttpError('Invalid limit', 400);
+  const limit = Number(value);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new HttpError('Invalid limit', 400);
+  return limit;
+}
+
+function requiredString(value: unknown, maxLength: number): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > maxLength) {
+    throw new HttpError('Invalid string value', 400);
+  }
+  return value.trim();
+}
+
+function languageValue(value: unknown): 'en' | 'ja' {
+  if (value !== 'en' && value !== 'ja') throw new HttpError('Unsupported language', 400);
+  return value;
+}
+
+function inferLanguage(message: string): 'en' | 'ja' {
+  const withoutUrls = message.replace(/https?:\/\/[^\s]+/gi, ' ');
+  return /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(withoutUrls) ? 'ja' : 'en';
+}
+
+function httpUrl(value: unknown): string {
+  const input = requiredString(value, 2048);
+  let url: URL;
+  try {
+    url = new URL(input);
+  } catch {
+    throw new HttpError('A valid HTTP or HTTPS URL is required', 400);
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw new HttpError('A valid HTTP or HTTPS URL is required', 400);
+  }
+  return url.href;
+}
+
+function freeFormStrings(value: unknown, maxItems: number, maxLength: number): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > maxItems) throw new HttpError('Invalid topics', 400);
+  return value.map(topic => requiredString(topic, maxLength));
+}
+
+function assertAllowedKeys(body: Record<string, unknown>, allowed: string[]): void {
+  if (Object.keys(body).some(key => !allowed.includes(key))) {
+    throw new HttpError('Unexpected request field', 400);
   }
 }

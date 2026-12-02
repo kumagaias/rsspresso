@@ -1,18 +1,19 @@
-.PHONY: help setup install test test-unit test-integration test-security clean build build-lambda build-scheduler deploy-prd pre-deploy
+.PHONY: help setup install test test-unit test-integration test-security clean build build-lambda build-scheduler build-container publish-lambda-image deploy-prd deploy-scheduler pre-deploy
 
 help:
 	@echo "Available commands:"
 	@echo "  make setup          - Initial project setup"
 	@echo "  make install        - Install dependencies"
-	@echo "  make build          - Build all components"
-	@echo "  make build-lambda   - Build API Lambda function"
-	@echo "  make build-scheduler - Build scheduler Lambda function"
+	@echo "  make build          - Build the shared Lambda container image locally"
+	@echo "  make build-lambda   - Build the API and scheduler Lambda image"
+	@echo "  make publish-lambda-image - Push the shared image to ECR (requires AWS_PROFILE)"
 	@echo "  make test           - Run all tests"
 	@echo "  make test-unit      - Run unit tests"
 	@echo "  make test-integration - Run integration tests"
 	@echo "  make test-security  - Run security checks"
 	@echo "  make pre-deploy     - Prepare for deployment (build + test)"
-	@echo "  make deploy-prd     - Deploy to production"
+	@echo "  make deploy-prd     - Publish the image; review Terraform before activating it"
+	@echo "  make deploy-scheduler - Publish the shared API/scheduler image"
 	@echo "  make clean          - Clean build artifacts"
 
 setup: install
@@ -24,20 +25,18 @@ install:
 	@echo "📦 Installing frontend dependencies..."
 	@echo "✅ Dependencies installed"
 
-build: build-lambda build-scheduler
-	@echo "✅ All builds complete"
+build: build-container
+	@echo "✅ Lambda container image built"
 
-build-lambda:
-	@echo "🔨 Building API Lambda function..."
-	cd backend && npm run build
-	cd backend && zip -r ../infra/environments/prd/lambda.zip dist node_modules package.json
-	@echo "✅ API Lambda built: infra/environments/prd/lambda.zip"
+build-lambda: build-container
 
-build-scheduler:
-	@echo "🔨 Building scheduler Lambda function..."
-	cd backend && npx esbuild src/scheduler.ts --bundle --platform=node --target=node20 --outfile=dist/scheduler.js --external:aws-sdk
-	cd backend/dist && zip -r ../../infra/environments/prd/scheduler.zip scheduler.js
-	@echo "✅ Scheduler Lambda built: infra/environments/prd/scheduler.zip"
+build-scheduler: build-container
+
+build-container:
+	docker build --pull --platform linux/amd64 -f backend/Dockerfile -t rsspresso-lambda:local backend
+
+publish-lambda-image:
+	bash backend/scripts/push-container-image.sh
 
 test: test-unit test-security
 
@@ -59,23 +58,15 @@ test-security:
 pre-deploy: build test
 	@echo "✅ Ready to deploy!"
 
-deploy-prd: pre-deploy
-	@echo "🚀 Deploying to production..."
-	cd infra/environments/prd && terraform init
-	cd infra/environments/prd && terraform apply
-	@echo "✅ Deployment complete!"
-	@echo ""
-	@echo "📝 Next steps:"
-	@echo "1. Add DNS validation records to Route53"
-	@echo "2. Wait for ACM certificate validation"
-	@echo "3. Upload frontend: aws s3 sync frontend/ s3://rsspresso-web-prd/"
-	@echo "4. Test MCP endpoint: https://api.rsspresso.kumagaias.com/mcp"
+deploy-prd: publish-lambda-image
+	@echo "Image published. Review and apply infra/environments/prd with lambda_image_tag=latest to activate the ECR Lambdas."
+
+deploy-scheduler: publish-lambda-image
+	@echo "The shared image contains both handlers. Review and apply the PRD Terraform configuration to activate it."
 
 clean:
 	@echo "🧹 Cleaning build artifacts..."
 	rm -rf backend/dist
 	rm -rf backend/node_modules
-	rm -rf infra/environments/prd/lambda.zip
-	rm -rf infra/environments/prd/scheduler.zip
 	rm -rf infra/environments/prd/.terraform
 	@echo "✅ Clean complete"
