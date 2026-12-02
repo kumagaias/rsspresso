@@ -131,7 +131,7 @@ Email-based token issuance is under development. Existing anonymous tokens are n
 - **Prompt Injection Detection**: Flags suspicious content
 - **Rate Limiting**: Per-IP and per-user quotas
 - **API Token Authentication**: Bearer token stored as a bcrypt hash, with one active token per account
-- **Token Issuance**: Cognito email code sign-in, IP and per-account rate limits, one-time display, rotation revokes the previous token
+- **Token Issuance**: SES email verification and one-time display are prepared but disabled until the sending domain is verified; replacement revokes the previous token. See [email token setup](docs/EMAIL-TOKEN-SETUP.md).
 
 ## Differentiation
 
