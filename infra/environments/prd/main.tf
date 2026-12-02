@@ -86,7 +86,7 @@ resource "aws_dynamodb_table" "main" {
 # One immutable image serves the API and scheduled RSS workers.
 resource "aws_ecr_repository" "lambda" {
   name                 = "rsspresso-lambda-prd"
-  image_tag_mutability = "MUTABLE"
+  image_tag_mutability = "IMMUTABLE"
 
   image_scanning_configuration {
     scan_on_push = true

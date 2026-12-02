@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f1">
+  <meta name="description" content="Sign in to manage your rsspresso API token.">
+  <title>My page, rsspresso</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="account.css">
+</head>
+<body class="account-page">
+  <header>
+    <div class="container header-row">
+      <a class="logo" href="/" aria-label="rsspresso home">
+        <img src="/favicon.svg" alt="" width="38" height="38">
+        <span>rsspresso</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/chat.html">Discover</a>
+        <a href="/#catalog">Catalog</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="account-main container">
+    <div class="account-intro">
+      <h1 data-i18n="title">Your rsspresso access</h1>
+      <p data-i18n="description">Sign in with Google to issue and manage your MCP API token.</p>
+    </div>
+
+    <section class="account-panel">
+      <p id="account-status" class="account-status" role="status" aria-live="polite" data-i18n="loading">Checking sign-in…</p>
+
+      <div id="login-view" hidden>
+        <h2 id="account-login-heading" data-i18n="signInHeading">Sign in to continue</h2>
+        <p data-i18n="signInDescription">Your account keeps token issuance tied to one Google identity.</p>
+        <button id="google-sign-in" class="button" type="button" data-i18n="signIn">Continue with Google</button>
+      </div>
+
+      <div id="authenticated-view" hidden>
+        <div class="account-section-heading">
+          <div>
+            <h2 id="token-heading" data-i18n="tokenHeading">MCP API token</h2>
+            <p id="token-status" class="token-status"></p>
+          </div>
+          <button id="sign-out" class="button-secondary" type="button" data-i18n="signOut">Sign out</button>
+        </div>
+
+        <p class="token-warning" data-i18n="tokenWarning">A new token replaces the previous one and is shown only once. Save it in a password manager; it cannot be viewed again.</p>
+        <button id="issue-token" class="button" type="button" data-i18n="issueToken">Issue API token</button>
+
+        <div id="token-result" class="token-result" hidden>
+          <h3 data-i18n="newTokenHeading">Your new token</h3>
+          <p data-i18n="copyTokenPrompt">Copy and save this token now. Leaving this page hides it permanently.</p>
+          <div class="token-value-row">
+            <code id="api-token" class="api-token"></code>
+            <button id="copy-token" class="button-small" type="button" data-i18n="copyToken">Copy token</button>
+          </div>
+          <div id="kiro-config-panel" class="kiro-config-panel" hidden>
+            <h3 data-i18n="kiroHeading">Kiro MCP settings</h3>
+            <pre><code id="account-kiro-config"></code></pre>
+            <button id="copy-account-config" class="button-small button-secondary" type="button" data-i18n="copyConfig">Copy Kiro config</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>© 2026 rsspresso. MIT License.</p>
+    </div>
+  </footer>
+  <script src="/account.js" defer></script>
+</body>
+</html>

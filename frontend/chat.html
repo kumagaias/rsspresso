@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f1">
+  <meta name="description" content="Ask rsspresso to discover and verify RSS feeds.">
+  <title>Feed discovery, rsspresso</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="chat-page.css">
+</head>
+<body class="chat-page">
+  <header>
+    <div class="container header-row">
+      <a class="logo" href="/" aria-label="rsspresso home">
+        <img src="/favicon.svg" alt="" width="36" height="36">
+        <span>rsspresso</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/#catalog">Catalog</a>
+        <a href="/#setup">Connect Kiro</a>
+        <a href="/account.html">My page</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="chat-main container">
+    <div class="chat-intro">
+      <h1>What do you want to read?</h1>
+      <p>Describe a topic or paste a publisher’s website. rsspresso checks real RSS and Atom feeds before offering them to the index.</p>
+    </div>
+
+    <section class="chat-panel" aria-label="RSS feed assistant">
+      <div class="chat-panel-header">
+        <div>
+          <strong>rsspresso assistant</strong>
+          <span>Powered by Amazon Bedrock</span>
+        </div>
+        <a href="/#catalog">Browse existing feeds</a>
+      </div>
+      <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions">
+        <div class="chat-message assistant">
+          <div class="chat-avatar" aria-hidden="true">R</div>
+          <div class="chat-message-text">Ask for new sources, or share a website URL and I’ll check it for feeds.</div>
+        </div>
+      </div>
+      <div class="chat-examples" aria-label="Example requests">
+        <button class="button-secondary" type="button" data-prompt="Find new Japanese climate research feeds">Japan climate</button>
+        <button class="button-secondary" type="button" data-prompt="Find new independent game development feeds">Indie game development</button>
+        <button class="button-secondary" type="button" data-prompt="Discover feeds from https://www.nasa.gov/">Check a website</button>
+      </div>
+      <form class="chat-form" id="chat-form">
+        <label class="visually-hidden" for="chat-input">Describe a topic or website</label>
+        <input class="chat-input" id="chat-input" name="message" type="text" maxlength="1000" autocomplete="off" required placeholder="A topic, publisher, or website URL">
+        <button class="chat-send-btn button-secondary" id="send-btn" type="submit" aria-label="Send message">
+          <span aria-hidden="true">↑</span>
+        </button>
+      </form>
+      <p class="chat-footnote">10 AI requests per hour. Feeds are saved only when you choose “Add to index.”</p>
+    </section>
+  </main>
+  <script src="/chat-ui.js" defer></script>
+</body>
+</html>

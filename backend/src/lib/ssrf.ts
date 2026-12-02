@@ -12,6 +12,9 @@
 
 import * as ipaddr from 'ipaddr.js';
 import * as dns from 'dns/promises';
+import * as http from 'node:http';
+import * as https from 'node:https';
+import { isIP } from 'node:net';
 import fetch, { Response } from 'node-fetch';
 
 const BLOCKED_IP_RANGES = [
@@ -54,7 +57,13 @@ export class SSRFError extends Error {
  */
 function isBlockedIP(ip: string): { blocked: boolean; reason?: string } {
   try {
-    const addr = ipaddr.parse(ip);
+    let addr = ipaddr.parse(ip);
+    if (addr instanceof ipaddr.IPv6 && addr.isIPv4MappedAddress()) {
+      addr = addr.toIPv4Address();
+    }
+    if (addr.range() !== 'unicast') {
+      return { blocked: true, reason: 'Non-public address' };
+    }
     
     for (const { cidr, reason } of BLOCKED_IP_RANGES) {
       const [rangeAddr, prefixLength] = cidr.split('/');
@@ -78,8 +87,14 @@ function isBlockedIP(ip: string): { blocked: boolean; reason?: string } {
 /**
  * Resolve hostname to IPs and check if any are blocked
  */
-async function checkHostname(hostname: string): Promise<void> {
+async function checkHostname(hostname: string): Promise<string> {
   try {
+    const literal = hostname.replace(/^\[|\]$/g, '');
+    if (isIP(literal)) {
+      const result = isBlockedIP(literal);
+      if (result.blocked) throw new SSRFError('Blocked IP address', result.reason || 'Blocked address');
+      return literal;
+    }
     // Resolve both IPv4 and IPv6
     const promises = [
       dns.resolve4(hostname).catch(() => []),
@@ -102,6 +117,7 @@ async function checkHostname(hostname: string): Promise<void> {
         );
       }
     }
+    return allIPs[0];
   } catch (error) {
     if (error instanceof SSRFError) {
       throw error;
@@ -128,6 +144,10 @@ function validateURL(url: string): URL {
       `Protocol ${parsed.protocol} not allowed`,
       'Invalid protocol'
     );
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new SSRFError('Credentials are not allowed in URLs', 'Invalid URL');
   }
   
   // Check port
@@ -201,7 +221,13 @@ export async function safeFetch(
     const parsed = validateURL(currentUrl);
     
     // Check hostname DNS -> IP
-    await checkHostname(parsed.hostname);
+    const address = await checkHostname(parsed.hostname);
+    const lookup: import('node:net').LookupFunction = (_hostname, options, callback) => {
+      const family = isIP(address) as 4 | 6;
+      if (typeof options === 'object' && options.all) callback(null, [{ address, family }]);
+      else callback(null, address, family);
+    };
+    const agent = parsed.protocol === 'https:' ? new https.Agent({ lookup }) : new http.Agent({ lookup });
     
     // Fetch with timeout
     const controller = new AbortController();
@@ -214,9 +240,8 @@ export async function safeFetch(
         body,
         signal: controller.signal,
         redirect: 'manual', // Handle redirects manually
+        agent,
       });
-      
-      clearTimeout(timeoutId);
       
       // Check for redirects
       if (followRedirects && [301, 302, 303, 307, 308].includes(response.status)) {
@@ -240,11 +265,13 @@ export async function safeFetch(
         
         // Validate redirect target (recursive check)
         currentUrl = nextUrl;
+        clearTimeout(timeoutId);
+        agent.destroy();
         continue;
       }
       
       // Not a redirect - read body
-      let bodyText = '';
+      const chunks: Buffer[] = [];
       let size = 0;
       
       for await (const chunk of response.body as any) {
@@ -252,18 +279,21 @@ export async function safeFetch(
         if (size > maxSize) {
           throw new SSRFError('Response too large', 'Size limit exceeded');
         }
-        bodyText += chunk.toString();
+        chunks.push(Buffer.from(chunk));
       }
       
+      clearTimeout(timeoutId);
+      agent.destroy();
       return {
         response,
-        body: bodyText,
+        body: Buffer.concat(chunks).toString('utf8'),
         finalUrl: currentUrl,
         redirectCount,
         permanentRedirect,
       };
     } catch (error: any) {
       clearTimeout(timeoutId);
+      agent.destroy();
       
       if (error.name === 'AbortError') {
         throw new SSRFError('Request timeout', 'Timeout');

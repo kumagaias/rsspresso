@@ -2,82 +2,17 @@
  * rsspresso Frontend JavaScript
  */
 
-const API_BASE = 'https://api.rsspresso.kumagaias.com';
-
-// Key generation
-document.getElementById('generate-key').addEventListener('click', async () => {
-  const button = document.getElementById('generate-key');
-  button.disabled = true;
-  button.textContent = 'Generating...';
-
-  try {
-    const response = await fetch(`${API_BASE}/v1/keys`, {
-      method: 'POST',
-    });
-
-    if (!response.ok) {
-      throw new Error('Failed to generate key');
-    }
-
-    const data = await response.json();
-    const key = data.key;
-
-    document.getElementById('api-key').textContent = key;
-    document.getElementById('key-display').classList.remove('hidden');
-
-    localStorage.setItem('rsspresso_key', key);
-    updateKiroConfig(key);
-
-    button.textContent = 'Key Generated!';
-  } catch (error) {
-    alert('Error generating key: ' + error.message);
-    button.disabled = false;
-    button.textContent = 'Generate Key';
-  }
-});
-
-// Update Kiro config with API key
-function updateKiroConfig(key) {
-  const config = {
-    mcpServers: {
-      rsspresso: {
-        url: `${API_BASE}/mcp`,
-        headers: {
-          Authorization: `Bearer ${key}`,
-        },
-      },
-    },
-  };
-
-  document.getElementById('kiro-config').textContent = JSON.stringify(config, null, 2);
-}
-
-// Copy key to clipboard
-document.getElementById('copy-key').addEventListener('click', async () => {
-  const key = document.getElementById('api-key').textContent;
-  
-  try {
-    await navigator.clipboard.writeText(key);
-    const button = document.getElementById('copy-key');
-    const originalText = button.textContent;
-    button.textContent = '✅ Copied!';
-    setTimeout(() => {
-      button.textContent = originalText;
-    }, 2000);
-  } catch (error) {
-    alert('Failed to copy: ' + error.message);
-  }
-});
+const API_BASE = '';
 
 // Copy Kiro config to clipboard
-document.getElementById('copy-kiro').addEventListener('click', async () => {
+document.getElementById('copy-kiro')?.addEventListener('click', async () => {
   const config = document.getElementById('kiro-config').textContent;
   
   try {
     await navigator.clipboard.writeText(config);
     const button = document.getElementById('copy-kiro');
     const originalText = button.textContent;
-    button.textContent = '✅ Copied!';
+    button.textContent = 'Copied';
     setTimeout(() => {
       button.textContent = originalText;
     }, 2000);
@@ -113,15 +48,16 @@ async function loadCatalog(filters = {}) {
     container.innerHTML = feeds
       .map(
         (feed) => `
-      <div class="feed-card ${feed.status}">
+      <div class="feed-card ${escapeHtml(feed.status || 'unknown')}">
         <h3>${escapeHtml(feed.title)}</h3>
+        <p class="feed-description">${escapeHtml(feed.description || '')}</p>
         <div class="feed-meta">
-          <span><strong>Topics:</strong> ${feed.topics.join(', ')}</span>
-          <span><strong>Language:</strong> ${feed.lang}</span>
-          <span><strong>Status:</strong> <span class="status-badge">${feed.status}</span></span>
-          <span><strong>Subscribers:</strong> ${feed.subscribers}</span>
+          <span><strong>Topics:</strong> ${escapeHtml(Array.isArray(feed.topics) ? feed.topics.join(', ') : '')}</span>
+          <span><strong>Language:</strong> ${escapeHtml(feed.lang || 'Unknown')}</span>
+          <span><strong>Status:</strong> <span class="status-badge">${escapeHtml(feed.status || 'unknown')}</span></span>
+          <span><strong>Subscribers:</strong> ${escapeHtml(feed.subscribers ?? 0)}</span>
         </div>
-        <a href="${escapeHtml(feed.url)}" target="_blank" rel="noopener noreferrer">View Feed</a>
+        <a href="${safeCatalogUrl(feed.url)}" target="_blank" rel="noopener noreferrer">View Feed</a>
       </div>
     `
       )
@@ -161,9 +97,9 @@ async function loadGraveyard() {
       .map(
         (feed) => `
       <div class="feed-card dead">
-        <h3>🪦 ${escapeHtml(feed.title)}</h3>
+        <h3>${escapeHtml(feed.title)}</h3>
         <div class="feed-meta">
-          <span><strong>Site:</strong> <a href="${escapeHtml(feed.siteUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(feed.siteUrl)}</a></span>
+          <span><strong>Site:</strong> <a href="${safeCatalogUrl(feed.siteUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(feed.siteUrl || '')}</a></span>
           <span><strong>Last Post:</strong> ${formatDate(feed.lastItemAt)}</span>
           <span><strong>Tombstoned:</strong> ${formatDate(feed.tombstonedAt)}</span>
         </div>
@@ -191,25 +127,25 @@ document.getElementById('lang-filter').addEventListener('change', (e) => {
   });
 });
 
-// Language toggle (simplified - just changes button text)
-document.getElementById('lang-toggle').addEventListener('click', (e) => {
-  const button = e.target;
-  if (button.textContent === 'EN') {
-    button.textContent = 'JP';
-    // Would implement full i18n here
-  } else {
-    button.textContent = 'EN';
-  }
-});
-
 // Utility functions
 function escapeHtml(unsafe) {
-  return unsafe
+  return String(unsafe ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+function safeCatalogUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password
+      ? escapeHtml(url.href)
+      : '#';
+  } catch {
+    return '#';
+  }
 }
 
 function formatDate(timestamp) {
@@ -224,16 +160,6 @@ function formatDate(timestamp) {
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
-  // Check for existing key
-  const savedKey = localStorage.getItem('rsspresso_key');
-  if (savedKey) {
-    document.getElementById('api-key').textContent = savedKey;
-    document.getElementById('key-display').classList.remove('hidden');
-    document.getElementById('generate-key').textContent = 'Key Already Generated';
-    document.getElementById('generate-key').disabled = true;
-    updateKiroConfig(savedKey);
-  }
-
   // Load catalog and graveyard
   loadCatalog();
   loadGraveyard();

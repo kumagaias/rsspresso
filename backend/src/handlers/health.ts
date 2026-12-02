@@ -15,6 +15,17 @@ import {
   updateItem,
 } from '../lib/dynamodb.js';
 import { discoverFeeds } from '../lib/feed-discovery.js';
+import { createHash } from 'node:crypto';
+import { normalizeURL } from '../lib/ssrf.js';
+import { saveRecoveredFeedUrl } from '../lib/feed-catalog.js';
+
+async function resolveFeedId(value: string): Promise<string> {
+  if (!/^https?:\/\//i.test(value)) return value;
+  const url = normalizeURL(value);
+  const mapping = await getItem(`URL#${createHash('sha256').update(url).digest('hex')}`, 'FEED');
+  if (typeof mapping?.feedId !== 'string') throw new Error('Feed not found');
+  return mapping.feedId;
+}
 
 /**
  * Feed health status
@@ -72,29 +83,14 @@ export async function handleCheckFeedHealth(
   userId: string
 ): Promise<HealthCheckResult> {
   // Resolve feed ID
-  let feedId: string;
-  let feedUrl: string;
-
-  if (feedIdOrUrl.startsWith('http://') || feedIdOrUrl.startsWith('https://')) {
-    feedUrl = feedIdOrUrl;
-    // Hash URL to get feed ID
-    const crypto = await import('crypto');
-    feedId = crypto.createHash('sha256').update(feedUrl).digest('hex').substring(0, 16);
-  } else {
-    feedId = feedIdOrUrl;
-    // Get feed URL from DB
-    const feed = await getItem(`FEED#${feedId}`, 'META');
-    if (!feed) {
-      throw new Error('Feed not found');
-    }
-    feedUrl = feed.url;
-  }
+  const feedId = await resolveFeedId(feedIdOrUrl);
 
   // Get feed metadata
   const feed = await getItem(`FEED#${feedId}`, 'META');
   if (!feed) {
     throw new Error('Feed not found');
   }
+  const feedUrl = feed.url;
 
   // Try to fetch feed
   let fetchSuccess = false;
@@ -116,7 +112,7 @@ export async function handleCheckFeedHealth(
     : (feed.consecutiveFailures || 0) + 1;
 
   const lastSuccess = fetchSuccess ? Date.now() : feed.lastSuccess;
-  const status = calculateHealth(fetchSuccess, lastSuccess, consecutiveFailures);
+  const status = calculateHealth(fetchSuccess, lastSuccess, fetchSuccess ? (feed.consecutiveFailures || 0) : consecutiveFailures);
 
   // Update feed metadata
   await updateItem(
@@ -124,9 +120,10 @@ export async function handleCheckFeedHealth(
     'META',
     {
       lastFetch: Date.now(),
-      lastSuccess: fetchSuccess ? Date.now() : feed.lastSuccess,
+      ...(lastSuccess === undefined ? {} : { lastSuccess }),
       consecutiveFailures,
       status,
+      StatusPK: `STATUS#${status}`,
     }
   );
 
@@ -134,11 +131,9 @@ export async function handleCheckFeedHealth(
   await putItem({
     PK: `FEED#${feedId}`,
     SK: `HEALTH#${Date.now()}`,
-    StatusPK: `STATUS#${status}`,
-    TimeSK: `TIME#${Date.now()}`,
     success: fetchSuccess,
-    error,
-    itemCount,
+    ...(error === undefined ? {} : { error }),
+    ...(itemCount === undefined ? {} : { itemCount }),
     ttl: Math.floor(Date.now() / 1000) + 90 * 24 * 60 * 60, // Keep for 90 days
   });
 
@@ -287,27 +282,14 @@ export async function handleResurrectFeed(
   message: string;
 }> {
   // Resolve feed ID
-  let feedId: string;
-  let feedUrl: string;
-
-  if (feedIdOrUrl.startsWith('http://') || feedIdOrUrl.startsWith('https://')) {
-    feedUrl = feedIdOrUrl;
-    const crypto = await import('crypto');
-    feedId = crypto.createHash('sha256').update(feedUrl).digest('hex').substring(0, 16);
-  } else {
-    feedId = feedIdOrUrl;
-    const feed = await getItem(`FEED#${feedId}`, 'META');
-    if (!feed) {
-      throw new Error('Feed not found');
-    }
-    feedUrl = feed.url;
-  }
+  const feedId = await resolveFeedId(feedIdOrUrl);
 
   // Get feed metadata
   const feed = await getItem(`FEED#${feedId}`, 'META');
   if (!feed) {
     throw new Error('Feed not found');
   }
+  const feedUrl = feed.url;
 
   // Check if feed needs resurrection
   if (feed.status === 'healthy' || feed.status === 'revived') {
@@ -330,27 +312,12 @@ export async function handleResurrectFeed(
         // Success! Update feed with new URL
         const urlChanged = newUrl !== feedUrl;
         
-        await updateItem(
-          `FEED#${feedId}`,
-          'META',
-          {
-            url: newUrl,
-            lastFetch: Date.now(),
-            lastSuccess: Date.now(),
-            consecutiveFailures: 0,
-            status: 'revived',
-            resurrectedAt: Date.now(),
-            resurrectionStrategy: strategy.name,
-            originalUrl: urlChanged ? feedUrl : undefined,
-          }
-        );
+        await saveRecoveredFeedUrl(feedId, feedUrl, newUrl, strategy.name);
 
         // Record resurrection event
         await putItem({
           PK: `FEED#${feedId}`,
           SK: `RESURRECTION#${Date.now()}`,
-          StatusPK: `STATUS#revived`,
-          TimeSK: `TIME#${Date.now()}`,
           strategy: strategy.name,
           originalUrl: feedUrl,
           newUrl,
@@ -380,6 +347,7 @@ export async function handleResurrectFeed(
     {
       lastResurrectionAttempt: Date.now(),
       status: feed.consecutiveFailures >= 10 ? 'dead' : 'failing',
+      StatusPK: feed.consecutiveFailures >= 10 ? 'STATUS#dead' : 'STATUS#failing',
     }
   );
 

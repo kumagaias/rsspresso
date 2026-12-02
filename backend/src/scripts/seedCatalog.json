@@ -1,0 +1,102 @@
+[
+  {
+    "url": "https://blog.rust-lang.org/feed.xml",
+    "topics": ["rust", "programming"]
+  },
+  {
+    "url": "https://this-week-in-rust.org/rss.xml",
+    "topics": ["rust", "programming"]
+  },
+  {
+    "url": "https://without.boats/index.xml",
+    "topics": ["rust", "programming", "web"]
+  },
+  {
+    "url": "https://techcrunch.com/feed/",
+    "topics": ["tech", "news", "startup"]
+  },
+  {
+    "url": "https://news.ycombinator.com/rss",
+    "topics": ["tech", "programming", "startup"]
+  },
+  {
+    "url": "https://github.blog/feed/",
+    "topics": ["programming", "tech", "github"]
+  },
+  {
+    "url": "https://javascript.plainenglish.io/feed",
+    "topics": ["javascript", "programming", "web"]
+  },
+  {
+    "url": "https://css-tricks.com/feed/",
+    "topics": ["css", "web", "design"]
+  },
+  {
+    "url": "https://dev.to/feed",
+    "topics": ["programming", "web", "tech"]
+  },
+  {
+    "url": "https://blog.python.org/feeds/posts/default",
+    "topics": ["python", "programming"]
+  },
+  {
+    "url": "https://realpython.com/atom.xml",
+    "topics": ["python", "programming"]
+  },
+  {
+    "url": "https://go.dev/blog/feed.atom",
+    "topics": ["go", "programming"]
+  },
+  {
+    "url": "https://openai.com/blog/rss/",
+    "topics": ["ai", "ml", "tech"]
+  },
+  {
+    "url": "https://ai.googleblog.com/feeds/posts/default",
+    "topics": ["ai", "ml", "tech"]
+  },
+  {
+    "url": "https://www.deepmind.com/blog/rss.xml",
+    "topics": ["ai", "ml", "research"]
+  },
+  {
+    "url": "https://qiita.com/popular-items/feed",
+    "topics": ["programming", "tech"]
+  },
+  {
+    "url": "https://zenn.dev/feed",
+    "topics": ["programming", "tech"]
+  },
+  {
+    "url": "https://dev.classmethod.jp/feed/",
+    "topics": ["programming", "aws", "tech"]
+  },
+  {
+    "url": "https://www.smashingmagazine.com/feed/",
+    "topics": ["design", "web", "ux"]
+  },
+  {
+    "url": "https://www.nngroup.com/feed/rss/",
+    "topics": ["ux", "design", "research"]
+  },
+  {
+    "url": "https://krebsonsecurity.com/feed/",
+    "topics": ["security", "cybersecurity", "tech"]
+  },
+  {
+    "url": "https://www.schneier.com/blog/atom.xml",
+    "topics": ["security", "cryptography", "tech"]
+  },
+  {
+    "url": "https://planetpostgresql.org/rss20.xml",
+    "topics": ["database", "postgresql", "tech"]
+  },
+  {
+    "url": "https://aws.amazon.com/blogs/aws/feed/",
+    "topics": ["aws", "cloud", "devops"]
+  },
+  {
+    "url": "https://kubernetes.io/feed.xml",
+    "topics": ["kubernetes", "devops", "cloud"]
+  }
+]

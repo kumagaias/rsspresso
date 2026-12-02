@@ -1,0 +1,143 @@
+/* Hallmark · redesign: full · genre: modern-minimal · theme: Dose · v2.0.0 */
+html,
+body {
+  overflow-x: clip;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 3px;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.chat-main {
+  max-width: 980px;
+  padding-top: clamp(2.75rem, 6vw, 4.75rem);
+  padding-bottom: 4rem;
+}
+
+.chat-intro {
+  max-width: 720px;
+  margin: 0 auto 1.75rem;
+  text-align: center;
+}
+
+.chat-intro h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.35rem, 5vw, 4rem);
+  font-weight: 740;
+  letter-spacing: -0.055em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+.chat-intro > p {
+  max-width: 660px;
+  margin: 0.9rem auto 0;
+  color: var(--color-muted);
+  font-size: 1.05rem;
+}
+
+.chat-panel {
+  display: flex;
+  min-height: min(690px, calc(100vh - 260px));
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.chat-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.chat-panel-header > div {
+  display: grid;
+}
+
+.chat-panel-header span {
+  color: var(--color-muted);
+  font-size: 0.86rem;
+}
+
+.chat-panel-header a {
+  color: var(--color-brand-strong);
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.chat-panel .chat-messages {
+  min-height: 280px;
+  max-height: 52vh;
+}
+
+.chat-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0 1rem 0.8rem;
+  background: var(--color-surface-muted);
+}
+
+.chat-examples .button-secondary {
+  min-height: 38px;
+  padding: 0.45rem 0.7rem;
+  border-color: var(--color-border);
+  color: var(--color-brand-strong);
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chat-examples .button-secondary:hover {
+  border-color: var(--color-brand);
+  box-shadow: none;
+  transform: none;
+}
+
+.chat-panel .chat-form {
+  border-top: 0;
+  background: var(--color-surface-muted);
+}
+
+.chat-footnote {
+  margin: 0;
+  padding: 0.15rem 1rem 1rem;
+  background: var(--color-surface-muted);
+  color: var(--color-muted);
+  font-size: 0.83rem;
+  text-align: center;
+}
+
+@media (max-width: 620px) {
+  .chat-main {
+    width: calc(100% - 1rem);
+    padding-top: 2rem;
+  }
+
+  .chat-panel {
+    min-height: calc(100vh - 230px);
+    border-radius: 16px;
+  }
+
+  .chat-panel-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .chat-panel .chat-messages {
+    max-height: none;
+  }
+}

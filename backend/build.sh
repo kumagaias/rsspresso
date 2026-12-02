@@ -1,21 +1,7 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
-echo "🔨 Building Lambda function..."
-
-# Clean previous build
-rm -rf dist
-rm -f lambda.zip
-
-# Build TypeScript
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
 npm run build
-
-# Create deployment package
-cd dist
-zip -r ../lambda.zip .
-cd ..
-
-# Copy to Terraform directory
-cp lambda.zip ../infra/environments/prod/
-
-echo "✅ Build complete: lambda.zip"
+npm run build:scheduler

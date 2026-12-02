@@ -1,245 +1,188 @@
-/**
- * Feed Discovery
- * 
- * Find RSS/Atom feeds from a website URL
- */
-
-import { safeFetch } from './ssrf.js';
-import { parseFeed, validateFeed, ParsedFeed } from './feed-parser.js';
 import { XMLParser } from 'fast-xml-parser';
+import { safeFetch } from './ssrf.js';
+import { parseFeed, validateFeed, type ParsedFeed } from './feed-parser.js';
 
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '@_',
-});
+const FETCH_TIMEOUT_MS = 1800;
+const MAX_FEED_CANDIDATES = 5;
+const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' });
 
 export interface DiscoveredFeed {
   url: string;
   title: string;
+  description: string;
   type: 'rss2' | 'rss1' | 'atom';
   valid: boolean;
   error?: string;
 }
 
-/**
- * Discover feeds from a website URL
- */
-export async function discoverFeeds(url: string): Promise<DiscoveredFeed[]> {
-  const discovered: DiscoveredFeed[] = [];
+export async function discoverFeeds(input: string): Promise<DiscoveredFeed[]> {
+  const siteUrl = parseWebsiteUrl(input);
   const checked = new Set<string>();
+  const results: DiscoveredFeed[] = [];
 
-  // Method 1: Try the URL directly (might already be a feed)
+  const direct = await tryFeed(siteUrl.href);
+  if (direct) {
+    checked.add(direct.url);
+    if (direct.valid) return [direct];
+  }
+
+  let feedLinks: string[] = [];
+  let discoveryOrigin = siteUrl.origin;
   try {
-    const result = await tryFeed(url);
-    if (result) {
-      discovered.push(result);
-      checked.add(result.url);
-    }
-  } catch (error) {
-    // Not a feed, continue to other methods
+    const { body, finalUrl } = await safeFetch(siteUrl.href, {
+      timeout: FETCH_TIMEOUT_MS,
+      maxSize: 2 * 1024 * 1024,
+    });
+    discoveryOrigin = new URL(finalUrl).origin;
+    feedLinks = extractFeedLinks(body, new URL(finalUrl)).slice(0, MAX_FEED_CANDIDATES);
+  } catch {
+    // Continue with conventional feed paths if the page cannot be fetched.
   }
 
-  // Method 2: Parse HTML for <link rel="alternate"> tags
+  const paths = [
+    ...feedLinks,
+    `${discoveryOrigin}/feed`,
+    `${discoveryOrigin}/rss`,
+    `${discoveryOrigin}/rss.xml`,
+    `${discoveryOrigin}/atom.xml`,
+    `${discoveryOrigin}/feed.xml`,
+    `${discoveryOrigin}/index.xml`,
+    `${discoveryOrigin}/feeds/posts/default`,
+    `${discoveryOrigin}/?feed=rss2`,
+  ].slice(0, MAX_FEED_CANDIDATES + 8);
+
+  const pathResults = await Promise.all(paths.map(async url => {
+    if (checked.has(url)) return null;
+    checked.add(url);
+    return tryFeed(url);
+  }));
+  results.push(...pathResults.filter((feed): feed is DiscoveredFeed => feed !== null));
+
   try {
-    const { body, finalUrl } = await safeFetch(url, { followRedirects: true });
-    const baseUrl = new URL(finalUrl);
-
-    // Extract feed links from HTML
-    const feedLinks = extractFeedLinks(body, baseUrl);
-
-    for (const feedUrl of feedLinks) {
-      if (checked.has(feedUrl)) continue;
-      checked.add(feedUrl);
-
-      try {
-        const result = await tryFeed(feedUrl);
-        if (result) {
-          discovered.push(result);
-        }
-      } catch (error) {
-        // Skip invalid feeds
-      }
-    }
-  } catch (error) {
-    // HTML fetch failed, continue to common paths
+    const sitemapFeeds = (await findFeedsInSitemap(`${discoveryOrigin}/sitemap.xml`))
+      .slice(0, MAX_FEED_CANDIDATES);
+    const sitemapResults = await Promise.all(sitemapFeeds.map(async url => {
+      if (checked.has(url)) return null;
+      checked.add(url);
+      return tryFeed(url);
+    }));
+    results.push(...sitemapResults.filter((feed): feed is DiscoveredFeed => feed !== null));
+  } catch {
+    // A missing or invalid sitemap does not prevent the other discovery methods.
   }
 
-  // Method 3: Try common feed paths
-  const baseUrl = new URL(url);
-  const origin = baseUrl.origin;
-  const commonPaths = [
-    '/feed',
-    '/rss',
-    '/rss.xml',
-    '/atom.xml',
-    '/feed.xml',
-    '/index.xml',
-    '/feeds/posts/default', // Blogger
-    '/?feed=rss2', // WordPress
-  ];
-
-  for (const path of commonPaths) {
-    const feedUrl = `${origin}${path}`;
-    if (checked.has(feedUrl)) continue;
-    checked.add(feedUrl);
-
-    try {
-      const result = await tryFeed(feedUrl);
-      if (result) {
-        discovered.push(result);
-      }
-    } catch (error) {
-      // Skip
-    }
-  }
-
-  // Method 4: Check sitemap for feeds
-  try {
-    const sitemapUrl = `${origin}/sitemap.xml`;
-    if (!checked.has(sitemapUrl)) {
-      const feeds = await findFeedsInSitemap(sitemapUrl);
-      for (const feedUrl of feeds) {
-        if (checked.has(feedUrl)) continue;
-        checked.add(feedUrl);
-
-        try {
-          const result = await tryFeed(feedUrl);
-          if (result) {
-            discovered.push(result);
-          }
-        } catch (error) {
-          // Skip
-        }
-      }
-    }
-  } catch (error) {
-    // No sitemap or error
-  }
-
-  return discovered;
+  if (direct) results.unshift(direct);
+  return [...new Map(results.filter(feed => feed.valid).map(feed => [feed.url, feed])).values()]
+    .slice(0, MAX_FEED_CANDIDATES);
 }
 
-/**
- * Try to fetch and validate a feed URL
- */
+function parseWebsiteUrl(value: string): URL {
+  if (typeof value !== 'string' || value.length > 2048) throw new Error('Invalid website URL');
+  const url = new URL(value);
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw new Error('Invalid website URL');
+  }
+  return url;
+}
+
 async function tryFeed(url: string): Promise<DiscoveredFeed | null> {
   try {
-    const { body, response } = await safeFetch(url, {
-      timeout: 10000,
-      maxSize: 5 * 1024 * 1024, // 5MB
+    const { body, response, finalUrl } = await safeFetch(url, {
+      timeout: FETCH_TIMEOUT_MS,
+      maxSize: 2 * 1024 * 1024,
+      headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' },
     });
+    if (!response.ok) return null;
 
-    // Check Content-Type
     const contentType = response.headers.get('content-type') || '';
-    const isXML = contentType.includes('xml') || contentType.includes('rss') || contentType.includes('atom');
+    if (!/(xml|rss|atom)/i.test(contentType) && !body.trimStart().startsWith('<')) return null;
 
-    if (!isXML && !body.trim().startsWith('<')) {
-      return null; // Not XML
-    }
-
-    // Parse feed
-    const feed = parseFeed(body);
+    const feed = parseFeed(body, finalUrl);
     const validation = validateFeed(feed);
-
     return {
-      url,
-      title: feed.title,
+      url: finalUrl,
+      title: String(feed.title || 'Untitled Feed').slice(0, 200),
+      description: String(feed.description || '').trim().slice(0, 500),
       type: feed.type,
       valid: validation.valid,
       error: validation.error,
     };
-  } catch (error: any) {
+  } catch {
     return null;
   }
 }
 
-/**
- * Extract feed links from HTML
- */
-function extractFeedLinks(html: string, baseUrl: URL): string[] {
-  const links: string[] = [];
+export function extractFeedLinks(html: string, baseUrl: URL): string[] {
+  const tags = html.match(/<link\b[^>]*>/gi) || [];
+  const urls: string[] = [];
 
-  // Match <link rel="alternate" type="application/rss+xml" href="...">
-  const linkRegex = /<link\s+[^>]*rel=["']alternate["'][^>]*>/gi;
-  const matches = html.match(linkRegex) || [];
-
-  for (const match of matches) {
-    const typeMatch = match.match(/type=["'](application\/(?:rss|atom)\+xml|text\/xml)["']/i);
-    if (!typeMatch) continue;
-
-    const hrefMatch = match.match(/href=["']([^"']+)["']/i);
-    if (!hrefMatch) continue;
-
-    const href = hrefMatch[1];
-    const absoluteUrl = new URL(href, baseUrl).href;
-    links.push(absoluteUrl);
+  for (const tag of tags) {
+    const attribute = (name: string) => {
+      const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
+      return match?.[1] ?? match?.[2] ?? match?.[3] ?? '';
+    };
+    if (!attribute('rel').toLowerCase().split(/\s+/).includes('alternate')) continue;
+    if (!/^(application\/(rss|atom)\+xml|text\/xml)(?:\s*;.*)?$/i.test(attribute('type'))) continue;
+    const href = attribute('href').replace(/&amp;/gi, '&');
+    if (!href) continue;
+    try {
+      const url = new URL(href, baseUrl);
+      if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) {
+        urls.push(url.href);
+      }
+    } catch {
+      continue;
+    }
   }
-
-  return links;
+  return [...new Set(urls)];
 }
 
-/**
- * Find feeds in sitemap
- */
-async function findFeedsInSitemap(sitemapUrl: string): Promise<string[]> {
-  const feeds: string[] = [];
+async function findFeedsInSitemap(
+  sitemapUrl: string,
+  visited = new Set<string>(),
+  depth = 0
+): Promise<string[]> {
+  if (visited.has(sitemapUrl) || depth > 1) return [];
+  visited.add(sitemapUrl);
 
   try {
-    const { body } = await safeFetch(sitemapUrl, { timeout: 10000 });
+    const { body } = await safeFetch(sitemapUrl, {
+      timeout: FETCH_TIMEOUT_MS,
+      maxSize: 2 * 1024 * 1024,
+    });
     const parsed = parser.parse(body);
+    const locations = getLocations(parsed?.urlset?.url);
+    const feedUrls = locations.filter(url => /feed|rss|atom/i.test(url));
+    if (feedUrls.length) return feedUrls.slice(0, MAX_FEED_CANDIDATES);
 
-    // Parse sitemap
-    if (parsed.urlset && parsed.urlset.url) {
-      const urls = Array.isArray(parsed.urlset.url) ? parsed.urlset.url : [parsed.urlset.url];
-
-      for (const url of urls) {
-        const loc = url.loc || '';
-        if (loc.includes('feed') || loc.includes('rss') || loc.includes('atom')) {
-          feeds.push(loc);
-        }
-      }
-    }
-
-    // Parse sitemap index
-    if (parsed.sitemapindex && parsed.sitemapindex.sitemap) {
-      const sitemaps = Array.isArray(parsed.sitemapindex.sitemap)
-        ? parsed.sitemapindex.sitemap
-        : [parsed.sitemapindex.sitemap];
-
-      // Recursively check sub-sitemaps (limit to 1 level)
-      for (const sitemap of sitemaps.slice(0, 5)) {
-        const loc = sitemap.loc || '';
-        try {
-          const subFeeds = await findFeedsInSitemap(loc);
-          feeds.push(...subFeeds);
-        } catch {
-          // Skip
-        }
-      }
-    }
-  } catch (error) {
-    // Sitemap not found or error
+    const childSitemaps = getLocations(parsed?.sitemapindex?.sitemap).slice(0, 2);
+    const nested = await Promise.all(childSitemaps.map(url => findFeedsInSitemap(url, visited, depth + 1)));
+    return nested.flat().slice(0, MAX_FEED_CANDIDATES);
+  } catch {
+    return [];
   }
-
-  return feeds;
 }
 
-/**
- * Fetch and parse a single feed
- */
+function getLocations(value: unknown): string[] {
+  if (!value) return [];
+  const entries = Array.isArray(value) ? value : [value];
+  return entries
+    .map(entry => (entry as { loc?: unknown })?.loc)
+    .filter((loc): loc is string => typeof loc === 'string' && loc.length <= 2048 && loc.startsWith('http'));
+}
+
 export async function fetchFeed(url: string): Promise<ParsedFeed> {
-  const { body } = await safeFetch(url, {
+  const { body, response, finalUrl } = await safeFetch(url, {
     headers: {
-      'User-Agent': 'rsspresso/1.0 (+https://rsspresso.kumagaias.com/bot)',
+      Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
     },
+    timeout: 10_000,
+    maxSize: 5 * 1024 * 1024,
   });
+  if (!response.ok) throw new Error('Feed request failed');
 
-  const feed = parseFeed(body);
+  const feed = parseFeed(body, finalUrl);
   const validation = validateFeed(feed);
-
-  if (!validation.valid) {
-    throw new Error(`Invalid feed: ${validation.error}`);
-  }
-
+  if (!validation.valid) throw new Error('Feed validation failed');
   return feed;
 }

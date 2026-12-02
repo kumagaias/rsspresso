@@ -13,6 +13,7 @@ import {
   UpdateCommand,
   DeleteCommand,
   BatchWriteCommand,
+  TransactWriteCommand,
 } from '@aws-sdk/lib-dynamodb';
 
 const client = new DynamoDBClient({
@@ -28,6 +29,8 @@ export interface UserProfile {
   PK: string; // USER#<uuid>
   SK: string; // PROFILE
   apiKeyHash: string;
+  apiKeyId?: string;
+  apiKeyIssuedAt?: number;
   createdAt: number;
   interests: string[];
   dailyQuota: {
@@ -50,6 +53,7 @@ export interface FeedMetadata {
   url: string;
   siteUrl: string;
   title: string;
+  description?: string;
   type: 'discovered' | 'generated';
   topics: string[];
   lang: string;
@@ -181,27 +185,91 @@ export async function getUserProfile(userId: string): Promise<UserProfile | null
   return getItem(`USER#${userId}`, 'PROFILE');
 }
 
-export async function createUserProfile(userId: string, apiKeyHash: string): Promise<void> {
-  const profile: UserProfile = {
-    PK: `USER#${userId}`,
-    SK: 'PROFILE',
-    apiKeyHash,
-    createdAt: Date.now(),
-    interests: [],
-    dailyQuota: {
-      discover: 0,
-      submit: 0,
-      lastReset: Date.now(),
+export async function replaceUserApiKey(
+  userId: string,
+  apiKeyHash: string,
+  apiKeyId: string,
+  issuedAt: number
+): Promise<void> {
+  const existing = await getUserProfile(userId);
+  const transactItems: Array<Record<string, unknown>> = [];
+  if (existing?.apiKeyId && existing.apiKeyId !== apiKeyId) {
+    transactItems.push({
+      Delete: {
+        TableName: TABLE_NAME,
+        Key: { PK: `APIKEY#${existing.apiKeyId}`, SK: 'USER' },
+      },
+    });
+  }
+  transactItems.push(
+    {
+      Update: {
+        TableName: TABLE_NAME,
+        Key: { PK: `USER#${userId}`, SK: 'PROFILE' },
+        UpdateExpression: 'SET #hash = :hash, #id = :id, #issued = :issued, #created = if_not_exists(#created, :created), #interests = if_not_exists(#interests, :interests), #quota = if_not_exists(#quota, :quota)',
+        ConditionExpression: existing?.apiKeyId ? '#id = :previousId' : 'attribute_not_exists(#id)',
+        ExpressionAttributeNames: {
+          '#hash': 'apiKeyHash',
+          '#id': 'apiKeyId',
+          '#issued': 'apiKeyIssuedAt',
+          '#created': 'createdAt',
+          '#interests': 'interests',
+          '#quota': 'dailyQuota',
+        },
+        ExpressionAttributeValues: {
+          ':hash': apiKeyHash,
+          ':id': apiKeyId,
+          ':issued': issuedAt,
+          ':created': existing?.createdAt || issuedAt,
+          ':interests': existing?.interests || [],
+          ':quota': existing?.dailyQuota || { discover: 0, submit: 0, lastReset: issuedAt },
+          ...(existing?.apiKeyId ? { ':previousId': existing.apiKeyId } : {}),
+        },
+      },
     },
-  };
-  await putItem(profile);
+    {
+      Put: {
+        TableName: TABLE_NAME,
+        Item: { PK: `APIKEY#${apiKeyId}`, SK: 'USER', userId, createdAt: issuedAt },
+        ConditionExpression: 'attribute_not_exists(PK)',
+      },
+    }
+  );
+
+  try {
+    await docClient.send(new TransactWriteCommand({ TransactItems: transactItems as never[] }));
+  } catch (error) {
+    if ((error as { name?: string }).name === 'TransactionCanceledException') {
+      const current = await getUserProfile(userId);
+      if ((current?.apiKeyId || null) !== (existing?.apiKeyId || null)) {
+        throw new ApiKeyRotationConflictError();
+      }
+    }
+    throw error;
+  }
+}
+
+export class ApiKeyRotationConflictError extends Error {
+  constructor() {
+    super('API token changed during issuance');
+    this.name = 'ApiKeyRotationConflictError';
+  }
 }
 
 export async function getUserSubscriptions(userId: string): Promise<UserSubscription[]> {
-  return queryItems(
-    'PK = :pk AND begins_with(SK, :sk)',
-    { ':pk': `USER#${userId}`, ':sk': 'SUB#' }
-  );
+  const subscriptions: UserSubscription[] = [];
+  let cursor: Record<string, unknown> | undefined;
+  do {
+    const page = await docClient.send(new QueryCommand({
+      TableName: TABLE_NAME,
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+      ExpressionAttributeValues: { ':pk': `USER#${userId}`, ':sk': 'SUB#' },
+      ExclusiveStartKey: cursor,
+    }));
+    subscriptions.push(...(page.Items || []) as UserSubscription[]);
+    cursor = page.LastEvaluatedKey;
+  } while (cursor);
+  return subscriptions;
 }
 
 // Feed operations
@@ -243,20 +311,43 @@ export async function getUnreadItems(
   
   for (const sub of subs) {
     const feedId = sub.SK.replace('SUB#', '');
-    const items = await getFeedItems(feedId, { limit: 50 });
-    
-    // Filter items after lastReadPosition or since timestamp
-    const unread = items.filter(item => {
-      if (sub.lastReadPosition && item.SK <= sub.lastReadPosition) {
-        return false;
+    const readKeys = new Set<string>();
+    let readCursor: Record<string, unknown> | undefined;
+    do {
+      const readPage = await docClient.send(new QueryCommand({
+        TableName: TABLE_NAME,
+        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
+        ExpressionAttributeValues: { ':pk': `USER#${userId}`, ':prefix': `READ#${feedId}#` },
+        ProjectionExpression: 'SK',
+        ExclusiveStartKey: readCursor,
+      }));
+      for (const marker of readPage.Items || []) if (typeof marker.SK === 'string') readKeys.add(marker.SK);
+      readCursor = readPage.LastEvaluatedKey;
+    } while (readCursor);
+    let cursor: Record<string, unknown> | undefined;
+    let unreadCount = 0;
+    let reachedLegacyPosition = false;
+    do {
+      const page = await docClient.send(new QueryCommand({
+        TableName: TABLE_NAME,
+        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+        ExpressionAttributeValues: { ':pk': `FEED#${feedId}`, ':sk': 'ITEM#' },
+        ScanIndexForward: false,
+        Limit: 50,
+        ExclusiveStartKey: cursor,
+      }));
+      for (const item of (page.Items || []) as FeedItem[]) {
+        if (unreadCount >= 50) break;
+        if (item.ttl && item.ttl <= Math.floor(Date.now() / 1000)) continue;
+        if (sub.lastReadPosition && item.SK <= sub.lastReadPosition) {
+          reachedLegacyPosition = true;
+          break;
+        }
+        if (since && item.published < since) continue;
+        if (!readKeys.has(`READ#${feedId}#${item.SK}`)) { allItems.push(item); unreadCount++; }
       }
-      if (since && item.published < since) {
-        return false;
-      }
-      return true;
-    });
-    
-    allItems.push(...unread);
+      cursor = page.LastEvaluatedKey;
+    } while (cursor && unreadCount < 50 && !reachedLegacyPosition);
   }
   
   // Sort by published date (newest first)

@@ -1,396 +1,103 @@
-# Deployment Guide
+# Manual PRD Deployment
 
-This guide walks you through deploying rsspresso to AWS.
+Production deployment is manual. There is no GitHub Actions workflow yet. The API and scheduler use one Docker image stored in ECR; Terraform switches traffic to new ECR-backed Lambda functions while retaining the ZIP functions for rollback.
 
-## Prerequisites
+## Before You Start
 
-1. **AWS Account** with admin access
-2. **AWS CLI** configured (`aws configure`)
-3. **Terraform** 1.17+ installed (`mise install`)
-4. **Node.js** 26+ installed (`mise install`)
-5. **Domain**: `kumagaias.com` (or your own domain)
+- Use the deployment workstation and AWS profile that own the current production Terraform state.
+- Docker, AWS CLI, Terraform, Node.js, and project versions are listed in `.tool-versions`.
+- `infra/environments/prd` currently has no remote Terraform backend configuration. Terraform therefore uses local state. The state and `terraform.tfvars` are ignored files and must not be copied into Git. Do not run Terraform from a fresh clone or CI until the existing state is safely available and selected.
+- Review every Terraform plan before applying it. No deployment is performed by `make deploy-prd` or `make deploy-scheduler`.
 
-## Pre-deployment Checklist
+## 1. Select and Check the AWS Account
 
-- [ ] AWS credentials configured
-- [ ] Domain DNS managed by Route53 (or manual DNS access)
-- [ ] Email address ready for budget alerts
-- [ ] `.tool-versions` tools installed (`mise install`)
+```bash
+export AWS_PROFILE=<deployment-profile>
+aws --profile "$AWS_PROFILE" sts get-caller-identity
+```
 
-## Step 1: Configure Terraform Variables
+The image publishing script refuses to publish unless the account is `843925270284` and the repository exists in `ap-northeast-1`.
+
+## 2. Create the ECR Repository
+
+From the checkout that has the expected production state:
 
 ```bash
 cd infra/environments/prd
-cp terraform.tfvars.example terraform.tfvars
+terraform init
+terraform workspace show
+terraform state list
+terraform plan
 ```
 
-Edit `terraform.tfvars`:
-
-```hcl
-aws_region = "ap-northeast-1"  # Your preferred region
-alert_email = "your-email@example.com"  # For budget alerts
-```
-
-## Step 2: Build Lambda Functions
+Confirm the state/workspace and review that plan before applying. With the default `lambda_image_tag = ""`, Terraform creates the ECR repository and policies while leaving the ZIP Lambdas active.
 
 ```bash
-# From project root
-make build
-```
-
-This creates:
-- `infra/environments/prd/lambda.zip` (API Lambda)
-- `infra/environments/prd/scheduler.zip` (Scheduled tasks)
-
-## Step 3: Deploy Infrastructure
-
-```bash
-make deploy-prd
-```
-
-This will:
-1. Run tests
-2. Initialize Terraform
-3. Show deployment plan
-4. Apply infrastructure changes (after confirmation)
-
-Expected resources:
-- DynamoDB table
-- 2 Lambda functions (API + Scheduler)
-- Lambda Function URL
-- S3 bucket for static website
-- CloudFront distribution
-- ACM certificate (pending validation)
-- EventBridge schedules (3)
-- IAM roles and policies
-- Budget alert
-
-**Note**: Initial deployment takes ~5-10 minutes.
-
-## Step 4: DNS Validation for ACM Certificate
-
-After deployment, Terraform outputs DNS validation records:
-
-```bash
-cd infra/environments/prd
-terraform output acm_certificate_validation
-```
-
-### Option A: Route53 (Automated)
-
-If your domain is in Route53, add these records:
-
-```bash
-# Get validation records
-terraform output -json acm_certificate_validation | jq .
-
-# Add to kumagaias-com-infra (if using separate infra repo)
-# Or create records manually in Route53 console
-```
-
-### Option B: Manual DNS
-
-Add CNAME records to your DNS provider:
-
-```
-Name: _abc123.rsspresso.kumagaias.com
-Type: CNAME
-Value: _xyz456.acm-validations.aws.
-```
-
-**Wait for validation**: 5-30 minutes. Check status:
-
-```bash
-aws acm describe-certificate \
-  --certificate-arn $(terraform output -raw acm_certificate_arn) \
-  --region us-east-1 \
-  --query 'Certificate.Status'
-```
-
-## Step 5: Add DNS Records for Domains
-
-After ACM validation, add A/AAAA records for your domains:
-
-### Route53 Example
-
-```hcl
-# rsspresso.kumagaias.com -> CloudFront
-resource "aws_route53_record" "rsspresso" {
-  zone_id = data.aws_route53_zone.main.zone_id
-  name    = "rsspresso.kumagaias.com"
-  type    = "A"
-
-  alias {
-    name                   = aws_cloudfront_distribution.main.domain_name
-    zone_id                = aws_cloudfront_distribution.main.hosted_zone_id
-    evaluate_target_health = false
-  }
-}
-
-# api.rsspresso.kumagaias.com -> CloudFront
-resource "aws_route53_record" "api" {
-  zone_id = data.aws_route53_zone.main.zone_id
-  name    = "api.rsspresso.kumagaias.com"
-  type    = "A"
-
-  alias {
-    name                   = aws_cloudfront_distribution.main.domain_name
-    zone_id                = aws_cloudfront_distribution.main.hosted_zone_id
-    evaluate_target_health = false
-  }
-}
-```
-
-Get CloudFront domain:
-
-```bash
-terraform output cloudfront_domain
-```
-
-## Step 6: Deploy Frontend
-
-Upload static website to S3:
-
-```bash
-# From project root
-aws s3 sync frontend/ s3://rsspresso-web-prd/ \
-  --exclude "*.md" \
-  --exclude ".DS_Store"
-```
-
-Verify upload:
-
-```bash
-aws s3 ls s3://rsspresso-web-prd/
-```
-
-## Step 7: Test Deployment
-
-### Test Lambda Function URL (Direct)
-
-```bash
-# Get Lambda URL
-LAMBDA_URL=$(cd infra/environments/prd && terraform output -raw lambda_function_url)
-
-# Test health endpoint
-curl "$LAMBDA_URL/v1/catalog"
-```
-
-### Test CloudFront (After DNS propagation)
-
-```bash
-# Wait for DNS propagation (5-30 minutes)
-dig rsspresso.kumagaias.com
-
-# Test website
-curl https://rsspresso.kumagaias.com/
-
-# Test API
-curl https://api.rsspresso.kumagaias.com/v1/catalog
-```
-
-### Test MCP Endpoint
-
-```bash
-# Generate API key
-curl -X POST https://api.rsspresso.kumagaias.com/v1/keys
-
-# Test MCP with API key
-curl -X POST https://api.rsspresso.kumagaias.com/mcp \
-  -H "Authorization: Bearer YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "tools/list"
-  }'
-```
-
-## Step 8: Configure Kiro
-
-Add to `~/.kiro/settings/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "rsspresso": {
-      "url": "https://api.rsspresso.kumagaias.com/mcp",
-      "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
-      }
-    }
-  }
-}
-```
-
-Restart Kiro and test:
-
-```
-Ask Kiro: "Search rsspresso catalog for rust programming feeds"
-```
-
-## Monitoring
-
-### CloudWatch Logs
-
-```bash
-# API Lambda logs
-aws logs tail /aws/lambda/rsspresso-api-prd --follow
-
-# Scheduler Lambda logs
-aws logs tail /aws/lambda/rsspresso-scheduler-prd --follow
-```
-
-### DynamoDB Metrics
-
-```bash
-# Check table metrics
-aws dynamodb describe-table --table-name rsspresso-prd \
-  --query 'Table.{Items:ItemCount,Size:TableSizeBytes}'
-```
-
-### Cost Monitoring
-
-Check AWS Budgets in console or:
-
-```bash
-aws budgets describe-budget \
-  --account-id $(aws sts get-caller-identity --query Account --output text) \
-  --budget-name rsspresso-monthly
-```
-
-## Scheduled Tasks
-
-The following tasks run automatically:
-
-| Task | Schedule | Purpose |
-|------|----------|---------|
-| `fetch-feeds` | Hourly | Fetch all subscribed feeds |
-| `health-check` | Daily 2 AM UTC | Check feed health status |
-| `resurrect-feeds` | Daily 3 AM UTC | Attempt to resurrect dead feeds |
-
-View scheduler logs:
-
-```bash
-aws logs tail /aws/lambda/rsspresso-scheduler-prd --follow
-```
-
-## Updating Deployment
-
-After code changes:
-
-```bash
-# 1. Build new Lambda packages
-make build
-
-# 2. Apply changes
-cd infra/environments/prd
 terraform apply
+```
 
-# 3. Upload new frontend (if changed)
-aws s3 sync frontend/ s3://rsspresso-web-prd/
+If the plan proposes recreating the production stack or unrelated data resources, stop and resolve the state mismatch before applying.
 
-# 4. Invalidate CloudFront cache (if needed)
-DISTRIBUTION_ID=$(terraform output -raw cloudfront_distribution_id)
-aws cloudfront create-invalidation \
-  --distribution-id $DISTRIBUTION_ID \
+## 3. Build and Publish the Shared Image
+
+From the repository root:
+
+```bash
+make build
+make publish-lambda-image
+```
+
+`make publish-lambda-image` requires `AWS_PROFILE`, verifies the AWS account, builds for `linux/amd64`, and pushes a unique timestamped `release-*` tag. It prints the immutable image digest. The ECR repository must already exist.
+
+`make deploy-prd` and `make deploy-scheduler` currently publish this same image; they do not run Terraform or update a Lambda directly.
+
+## 4. Activate ECR-backed Lambdas
+
+Set this value in the ignored local `infra/environments/prd/terraform.tfvars`:
+
+```hcl
+lambda_image_tag = "release-YYYYMMDDHHMMSS"
+```
+
+Then, from `infra/environments/prd`, review the plan and apply only after confirming the intended changes:
+
+```bash
+terraform plan
+terraform apply
+```
+
+Terraform resolves the tag to an ECR digest and configures both new Lambda functions with that digest. The API origin and scheduled-task targets switch to the ECR functions. The old ZIP functions remain available; the old API Function URL changes to IAM authorization while ECR is active. The new ECR API Function URL is public and is used as the CloudFront origin.
+
+## 5. Upload the Frontend and Clear CloudFront
+
+After the infrastructure plan has been applied, upload static files and invalidate the distribution:
+
+```bash
+cd <repository-root>
+aws --profile "$AWS_PROFILE" --region ap-northeast-1 s3 sync frontend/ s3://rsspresso-web-prd/ \
+  --exclude "*.js.map" \
+  --exclude "node_modules/*" \
+  --exclude ".DS_Store" \
+  --cache-control "public, max-age=3600"
+
+DISTRIBUTION_ID=$(cd infra/environments/prd && terraform output -raw cloudfront_distribution_id)
+aws --profile "$AWS_PROFILE" --region us-east-1 cloudfront create-invalidation \
+  --distribution-id "$DISTRIBUTION_ID" \
   --paths "/*"
 ```
 
-## Rollback
+The public site is `https://rsspresso.kumagaias.com`; the API and MCP endpoints use `https://api.rsspresso.kumagaias.com`.
 
-If deployment fails:
+## Roll Back to the ZIP Functions
 
-```bash
-# 1. Check Terraform state
-cd infra/environments/prd
-terraform show
+Set `lambda_image_tag = ""` (or remove it to use the default), then review the Terraform plan. The plan switches CloudFront and EventBridge back to the ZIP functions and removes the ECR-backed Lambda functions. The ECR repository and images remain. Apply only after checking that the plan does not alter unrelated production resources.
 
-# 2. Destroy specific resource
-terraform destroy -target=aws_lambda_function.api
+## GitHub Actions
 
-# 3. Or destroy everything
-terraform destroy
-```
+GitHub Actions is a future improvement, not part of the current deployment. Before moving deployment into CI, make Terraform state remotely available with a reviewed migration and use a narrowly scoped AWS identity. Keep PR checks to `terraform plan`; only a reviewed production branch should be able to apply infrastructure and publish production artifacts.
 
-## Troubleshooting
+## Google Sign-In and API Token Setup
 
-### ACM Certificate Stuck in "Pending Validation"
+The Terraform stack creates a Cognito user pool and hosted domain. The Google identity provider and its OAuth secret are configured manually in Cognito; the Google secret is never stored in Terraform state. See [Google sign-in setup](COGNITO_GOOGLE_LOGIN.md) for the two-stage setup and callback URLs.
 
-- Check DNS records are correct
-- Wait 30 minutes
-- Check NS records for your domain
-- Try `dig _validation.rsspresso.kumagaias.com CNAME`
-
-### Lambda Function URL Returns 500
-
-- Check Lambda logs: `aws logs tail /aws/lambda/rsspresso-api-prd`
-- Verify DynamoDB table exists
-- Check IAM permissions
-
-### CloudFront Returns 403
-
-- Check S3 bucket policy
-- Verify OAC is configured correctly
-- Check CloudFront cache behavior paths
-
-### MCP Connection Fails in Kiro
-
-- Verify API key is valid
-- Test endpoint with curl first
-- Check CORS headers
-- Verify JSON-RPC format
-
-## Cost Estimates
-
-**AWS Free Tier (First 12 months):**
-- Lambda: 1M requests/month free
-- DynamoDB: 25 GB storage + 25 RCU/WCU free
-- S3: 5 GB storage + 20,000 GET requests free
-- CloudFront: 1 TB data transfer free
-
-**After Free Tier:**
-- Lambda: ~$0.20 per 1M requests
-- DynamoDB: ~$1.25 per GB/month
-- S3: ~$0.023 per GB/month
-- CloudFront: ~$0.085 per GB (first 10 TB)
-
-**Budgets Alert**: Email notification at $4 (80%) and $5 (100%)
-
-## Security Notes
-
-- API keys hashed with bcrypt (cost factor 12)
-- SSRF protection blocks private IPs
-- CORS restricted to known origins
-- Lambda has minimal IAM permissions
-- CloudFront uses TLS 1.2+
-- No public S3 access (OAC only)
-
-## Clean Up
-
-To destroy all resources:
-
-```bash
-cd infra/environments/prd
-terraform destroy
-```
-
-**Note**: This deletes all data permanently. Export important data first.
-
-## Next Steps
-
-1. Populate catalog with feeds: `make seed-catalog` (TODO)
-2. Create demo feeds for resurrection showcase
-3. Monitor logs and metrics
-4. Adjust EventBridge schedules if needed
-5. Create CloudWatch dashboards
-
-## Support
-
-- **GitHub Issues**: https://github.com/yourusername/rsspresso/issues
-- **Documentation**: https://github.com/yourusername/rsspresso/docs
-- **MCP Docs**: https://modelcontextprotocol.io/
-
----
-
-**Last Updated**: 2026-11-29
+After activation, users sign in at `/account.html`. Each account can have one active MCP token. The API stores only hashes, returns the token once at issue/rotation, and invalidates the previous token during rotation. Tokens issued by the older anonymous endpoint stop working after this API is deployed; users must sign in and issue a new token.

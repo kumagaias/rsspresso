@@ -1,6 +1,31 @@
 output "lambda_function_url" {
   description = "Lambda Function URL"
-  value       = aws_lambda_function_url.api.function_url
+  value       = local.api_function_url
+}
+
+output "lambda_ecr_repository_url" {
+  description = "ECR repository for the shared API and scheduler image"
+  value       = aws_ecr_repository.lambda.repository_url
+}
+
+output "lambda_image_digest" {
+  description = "Resolved immutable ECR digest, when container Lambdas are active"
+  value       = var.lambda_image_tag == "" ? null : data.aws_ecr_image.lambda[0].image_digest
+}
+
+output "cognito_user_pool_id" {
+  description = "Cognito user pool ID for the web account login"
+  value       = aws_cognito_user_pool.rsspresso.id
+}
+
+output "cognito_domain" {
+  description = "Managed Cognito domain used for Google sign-in"
+  value       = "https://${aws_cognito_user_pool_domain.rsspresso.domain}.auth.${var.aws_region}.amazoncognito.com"
+}
+
+output "cognito_app_client_id" {
+  description = "Public OAuth client ID, when Google login is enabled"
+  value       = var.cognito_google_login_enabled ? aws_cognito_user_pool_client.web[0].id : null
 }
 
 output "cloudfront_domain" {

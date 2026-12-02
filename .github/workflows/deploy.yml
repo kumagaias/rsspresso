@@ -1,0 +1,169 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: # Manual trigger
+
+env:
+  AWS_REGION: ap-northeast-1
+  NODE_VERSION: '20'
+
+jobs:
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      
+      - name: Install dependencies
+        run: |
+          cd backend
+          npm ci
+      
+      - name: Run unit tests
+        run: |
+          cd backend
+          npm test
+      
+      - name: Run security audit
+        run: |
+          cd backend
+          npm audit --production --audit-level=high
+
+  deploy-backend:
+    name: Deploy Backend
+    needs: test
+    runs-on: ubuntu-latest
+    
+    permissions:
+      id-token: write
+      contents: read
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Build API Lambda
+        run: |
+          cd backend
+          npm ci --production
+          npm run build
+          cd dist
+          zip -r lambda.zip .
+      
+      - name: Deploy API Lambda
+        run: |
+          aws s3 cp backend/dist/lambda.zip s3://rsspresso-lambda-prd-${{ secrets.AWS_ACCOUNT_ID }}/lambda.zip
+          aws lambda update-function-code \
+            --function-name rsspresso-api-prd \
+            --s3-bucket rsspresso-lambda-prd-${{ secrets.AWS_ACCOUNT_ID }} \
+            --s3-key lambda.zip \
+            --region ${{ env.AWS_REGION }}
+          aws lambda wait function-updated \
+            --function-name rsspresso-api-prd \
+            --region ${{ env.AWS_REGION }}
+      
+      - name: Build Scheduler Lambda
+        run: |
+          cd backend
+          npm run build:scheduler
+          cd dist
+          zip -r scheduler.zip scheduler.js
+      
+      - name: Deploy Scheduler Lambda
+        run: |
+          aws s3 cp backend/dist/scheduler.zip s3://rsspresso-lambda-prd-${{ secrets.AWS_ACCOUNT_ID }}/scheduler.zip
+          aws lambda update-function-code \
+            --function-name rsspresso-scheduler-prd \
+            --s3-bucket rsspresso-lambda-prd-${{ secrets.AWS_ACCOUNT_ID }} \
+            --s3-key scheduler.zip \
+            --region ${{ env.AWS_REGION }}
+          aws lambda wait function-updated \
+            --function-name rsspresso-scheduler-prd \
+            --region ${{ env.AWS_REGION }}
+
+  deploy-frontend:
+    name: Deploy Frontend
+    needs: test
+    runs-on: ubuntu-latest
+    
+    permissions:
+      id-token: write
+      contents: read
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Deploy to S3
+        run: |
+          aws s3 sync frontend/ s3://rsspresso-web-prd/ \
+            --exclude "*.js.map" \
+            --exclude "node_modules/*" \
+            --exclude ".DS_Store" \
+            --exclude "generate-favicon.js" \
+            --cache-control "public, max-age=3600" \
+            --delete
+      
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+            --paths "/*"
+      
+      - name: Wait for invalidation
+        run: |
+          INVALIDATION_ID=$(aws cloudfront create-invalidation \
+            --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+            --paths "/*" \
+            --query 'Invalidation.Id' \
+            --output text)
+          echo "Waiting for invalidation $INVALIDATION_ID to complete..."
+          aws cloudfront wait invalidation-completed \
+            --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+            --id $INVALIDATION_ID
+
+  notify:
+    name: Notify Deployment
+    needs: [deploy-backend, deploy-frontend]
+    runs-on: ubuntu-latest
+    if: always()
+    
+    steps:
+      - name: Deployment summary
+        run: |
+          echo "🚀 Deployment Summary"
+          echo "- Backend: ${{ needs.deploy-backend.result }}"
+          echo "- Frontend: ${{ needs.deploy-frontend.result }}"
+          echo ""
+          echo "🌐 Live URL: https://rsspresso.kumagaias.com"

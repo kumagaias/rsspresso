@@ -96,7 +96,7 @@ RSS を読む MCP は多数あり、次の機能は**単独では差別化にな
 ### 2.2 対象外
 - 記事本文の全文保存・再配信（保存は題名、リンク、短い要約、日時だけ）。
 - 一般公開の書き込み、コメント、匿名投稿（記事の追加は、確認済みドメインの持ち主だけ）。
-- 課金、本格的な利用者管理（メール・パスワード認証）。
+- 課金、メール・パスワード認証（MCP トークン発行では Google ログインのみを使用）。
 - stdio 形式の自前配布（リモートを主とする。手元のクライアントがリモートに非対応なら、`mcp-remote` などの中継で代替する【要確認】）。
 
 ---
@@ -109,7 +109,7 @@ RSS を読む MCP は多数あり、次の機能は**単独では差別化にな
 | MCP（Streamable HTTP） | `api.rsspresso.kumagaias.com/mcp` | CloudFront → Lambda Function URL |
 | カタログの公開 API（読み取り専用・認証なし） | `api.rsspresso.kumagaias.com/v1/catalog?topic=&lang=` | 同上。短時間キャッシュ |
 | 墓地の公開 API | `api.rsspresso.kumagaias.com/v1/graveyard` | 同上 |
-| キー発行 | `api.rsspresso.kumagaias.com/v1/keys`（POST） | 同上。IP ごとの回数制限 |
+| キー発行 | `api.rsspresso.kumagaias.com/v1/keys`（GET/POST） | Cognito Google ログイン必須。アカウントごとに 1 件、ハッシュ保存。再発行で旧キーを失効し、IP・アカウント単位で制限 |
 | 生成フィード | `rsspresso.kumagaias.com/f/<ホスト名>/atom.xml` | CloudFront → S3 |
 | クローラーの説明 | `rsspresso.kumagaias.com/bot` | 静的ページ（取得の目的、連絡先、取得を止める方法） |
 | 所有確認の TXT | `_rsspresso-verify.<対象ドメイン>` | 利用者の DNS |
@@ -168,7 +168,7 @@ RSS を読む MCP は多数あり、次の機能は**単独では差別化にな
 
 | PK | SK | 内容 |
 |---|---|---|
-| `USER#{id}` | `PROFILE` | apiKeyHash、作成日、interests、1日の上限カウンタ |
+| `USER#{id}` | `PROFILE` | apiKeyHash、apiKeyId、apiKeyIssuedAt、作成日、interests、1日の上限カウンタ |
 | `USER#{id}` | `SUB#{feedId}` | 購読日、最終既読の位置 |
 | `FEED#{id}` | `META` | url、siteUrl、title、種別（discovered / generated）、topics、lang、**status（healthy / stale / failing / dead / revived）**、購読者数、etag、lastModified、lastFetched、lastItemAt、failCount、lastHttpStatus、flags、tombstonedAt |
 | `FEED#{id}` | `HEALTH#{時刻}` | 取得結果の履歴（HTTP 状態、所要時間、新着数）。TTL で削除 |

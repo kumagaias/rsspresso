@@ -59,7 +59,7 @@ pre-deploy: build test
 	@echo "✅ Ready to deploy!"
 
 deploy-prd: publish-lambda-image
-	@echo "Image published. Review and apply infra/environments/prd with lambda_image_tag=latest to activate the ECR Lambdas."
+	@echo "Image published. Review and apply infra/environments/prd with the published lambda_image_tag to activate the ECR Lambdas."
 
 deploy-scheduler: publish-lambda-image
 	@echo "The shared image contains both handlers. Review and apply the PRD Terraform configuration to activate it."

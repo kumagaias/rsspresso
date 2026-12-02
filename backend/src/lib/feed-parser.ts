@@ -9,7 +9,7 @@
  * Extracts: title, link, description, items with pub dates
  */
 
-import { XMLParser } from 'fast-xml-parser';
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
 
 export interface FeedItem {
   title: string;
@@ -38,20 +38,21 @@ const parser = new XMLParser({
 /**
  * Parse RSS/Atom feed XML
  */
-export function parseFeed(xml: string): ParsedFeed {
+export function parseFeed(xml: string, baseUrl?: string): ParsedFeed {
+  if (XMLValidator.validate(xml) !== true) throw new Error('Invalid XML');
   const parsed = parser.parse(xml);
   
   // Detect feed type
   if (parsed.rss && parsed.rss.channel) {
-    return parseRSS2(parsed.rss.channel);
+    return parseRSS2(parsed.rss.channel, baseUrl);
   }
   
   if (parsed['rdf:RDF'] && parsed['rdf:RDF'].channel) {
-    return parseRSS1(parsed['rdf:RDF']);
+    return parseRSS1(parsed['rdf:RDF'], baseUrl);
   }
   
   if (parsed.feed) {
-    return parseAtom(parsed.feed);
+    return parseAtom(parsed.feed, baseUrl);
   }
   
   throw new Error('Unknown feed format');
@@ -60,15 +61,15 @@ export function parseFeed(xml: string): ParsedFeed {
 /**
  * Parse RSS 2.0
  */
-function parseRSS2(channel: any): ParsedFeed {
+function parseRSS2(channel: any, baseUrl?: string): ParsedFeed {
   const items: FeedItem[] = [];
   const rawItems = Array.isArray(channel.item) ? channel.item : [channel.item].filter(Boolean);
   
   for (const item of rawItems) {
     const title = getText(item.title);
-    const link = getText(item.link);
+    const link = resolveLink(getText(item.link), baseUrl);
     
-    if (!title || !link) continue;
+    if (!title || !isHttpLink(link)) continue;
     
     const summary = getText(item.description) || getText(item['content:encoded']) || '';
     const published = parseDate(
@@ -86,8 +87,8 @@ function parseRSS2(channel: any): ParsedFeed {
   }
   
   return {
-    title: getText(channel.title) || 'Untitled Feed',
-    link: getText(channel.link) || '',
+    title: getText(channel.title),
+    link: resolveLink(getText(channel.link), baseUrl),
     description: getText(channel.description),
     language: getText(channel.language),
     items,
@@ -98,16 +99,16 @@ function parseRSS2(channel: any): ParsedFeed {
 /**
  * Parse RSS 1.0 (RDF)
  */
-function parseRSS1(rdf: any): ParsedFeed {
+function parseRSS1(rdf: any, baseUrl?: string): ParsedFeed {
   const channel = rdf.channel;
   const items: FeedItem[] = [];
   const rawItems = Array.isArray(rdf.item) ? rdf.item : [rdf.item].filter(Boolean);
   
   for (const item of rawItems) {
     const title = getText(item.title);
-    const link = getText(item.link);
+    const link = resolveLink(getText(item.link), baseUrl);
     
-    if (!title || !link) continue;
+    if (!title || !isHttpLink(link)) continue;
     
     const summary = getText(item.description) || getText(item['content:encoded']) || '';
     const published = parseDate(item['dc:date']);
@@ -123,8 +124,8 @@ function parseRSS1(rdf: any): ParsedFeed {
   }
   
   return {
-    title: getText(channel.title) || 'Untitled Feed',
-    link: getText(channel.link) || '',
+    title: getText(channel.title),
+    link: resolveLink(getText(channel.link), baseUrl),
     description: getText(channel.description),
     language: getText(channel['dc:language']),
     items,
@@ -135,7 +136,8 @@ function parseRSS1(rdf: any): ParsedFeed {
 /**
  * Parse Atom 1.0
  */
-function parseAtom(feed: any): ParsedFeed {
+function parseAtom(feed: any, baseUrl?: string): ParsedFeed {
+  baseUrl = resolveLink(feed['@_xml:base'] || '', baseUrl) || baseUrl;
   const items: FeedItem[] = [];
   const rawEntries = Array.isArray(feed.entry) ? feed.entry : [feed.entry].filter(Boolean);
   
@@ -153,7 +155,8 @@ function parseAtom(feed: any): ParsedFeed {
       link = alternate?.['@_href'] || '';
     }
     
-    if (!title || !link) continue;
+    link = resolveLink(link, resolveLink(entry['@_xml:base'] || '', baseUrl) || baseUrl);
+    if (!title || !isHttpLink(link)) continue;
     
     const summary = getText(entry.summary) || getText(entry.content) || '';
     const published = parseDate(entry.published || entry.updated);
@@ -180,8 +183,8 @@ function parseAtom(feed: any): ParsedFeed {
   }
   
   return {
-    title: getText(feed.title) || 'Untitled Feed',
-    link: feedLink,
+    title: getText(feed.title),
+    link: resolveLink(feedLink, baseUrl),
     description: getText(feed.subtitle),
     language: undefined, // Atom doesn't have a standard language field
     items,
@@ -213,17 +216,17 @@ function cleanText(text: string): string {
  * Parse various date formats to Unix timestamp
  */
 function parseDate(dateStr: any): number {
-  if (!dateStr) return Date.now();
+  if (!dateStr) return 0;
   
   const str = getText(dateStr);
-  if (!str) return Date.now();
+  if (!str) return 0;
   
   try {
     const timestamp = Date.parse(str);
-    if (isNaN(timestamp)) return Date.now();
+    if (isNaN(timestamp)) return 0;
     return timestamp;
   } catch {
-    return Date.now();
+    return 0;
   }
 }
 
@@ -235,21 +238,36 @@ export function validateFeed(feed: ParsedFeed): { valid: boolean; error?: string
     return { valid: false, error: 'Feed has no title' };
   }
   
-  if (!feed.link || feed.link.length === 0) {
+  if (!isHttpLink(feed.link)) {
     return { valid: false, error: 'Feed has no link' };
   }
   
-  if (feed.items.length === 0) {
-    return { valid: false, error: 'Feed has no items' };
-  }
-  
   // Check that at least one item has required fields
-  const validItems = feed.items.filter(item => item.title && item.link);
-  if (validItems.length === 0) {
+  const validItems = feed.items.filter(item => item.title && isHttpLink(item.link));
+  if (feed.items.length > 0 && validItems.length === 0) {
     return { valid: false, error: 'No valid items in feed' };
   }
   
   return { valid: true };
+}
+
+function isHttpLink(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+function resolveLink(value: string, baseUrl?: string): string {
+  if (!value) return '';
+  try {
+    const url = new URL(value, baseUrl);
+    return isHttpLink(url.href) ? url.href : '';
+  } catch {
+    return '';
+  }
 }
 
 /**
@@ -347,7 +365,7 @@ export async function fetchFeed(url: string): Promise<ParsedFeed> {
   }
 
   const xml = result.body;
-  const feed = parseFeed(xml);
+  const feed = parseFeed(xml, result.finalUrl);
 
   const validation = validateFeed(feed);
   if (!validation.valid) {

@@ -25,7 +25,7 @@ function calculateRelevanceScore(
   interests: UserInterests,
   feedMeta: any
 ): number {
-  let score = 0;
+  let score = 1;
   const text = `${item.title} ${item.summary}`.toLowerCase();
 
   // Keyword matches
@@ -149,6 +149,7 @@ export async function handleGetDigest(
 
   // Fit within token budget
   const result: any[] = [];
+  const shownItems: typeof scoredItems = [];
   let usedTokens = 0;
 
   for (const { item, feedMeta, score, reason } of scoredItems) {
@@ -160,8 +161,8 @@ export async function handleGetDigest(
       summary: sanitizeText(item.summary, 500),
       link: item.link,
       source: feedMeta.title,
-      published: item.published,
-      publishedDate: new Date(item.published).toISOString(),
+      published: item.published || null,
+      publishedDate: item.published ? new Date(item.published).toISOString() : null,
       reason,
       flags,
       _note:
@@ -177,6 +178,7 @@ export async function handleGetDigest(
     }
 
     result.push(digestItem);
+    shownItems.push({ item, feedMeta, score, reason });
     usedTokens += itemTokens;
 
     if (result.length >= limit) {
@@ -184,25 +186,9 @@ export async function handleGetDigest(
     }
   }
 
-  // Mark items as read (update lastReadPosition for each feed)
-  const feedsToUpdate = new Map<string, string>();
-
-  for (const digestItem of result) {
-    for (const { item } of scoredItems) {
-      if (item.link === digestItem.link) {
-        const feedId = item.PK.replace('FEED#', '');
-        const currentMax = feedsToUpdate.get(feedId);
-        if (!currentMax || item.SK > currentMax) {
-          feedsToUpdate.set(feedId, item.SK);
-        }
-      }
-    }
-  }
-
-  for (const [feedId, lastReadSK] of feedsToUpdate) {
-    await updateItem(`USER#${userId}`, `SUB#${feedId}`, {
-      lastReadPosition: lastReadSK,
-    });
+  for (const { item } of shownItems) {
+    const feedId = item.PK.replace('FEED#', '');
+    await putItem({ PK: `USER#${userId}`, SK: `READ#${feedId}#${item.SK}`, ttl: Math.floor(Date.now() / 1000) + 61 * 86400 });
   }
 
   return {

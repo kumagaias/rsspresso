@@ -1,0 +1,160 @@
+/* Hallmark · redesign: full · genre: modern-minimal · theme: Dose · v2.0.0 */
+html,
+body {
+  overflow-x: clip;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 3px;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.account-main {
+  max-width: 820px;
+  min-height: calc(100vh - 210px);
+  padding-top: clamp(3rem, 8vw, 6rem);
+  padding-bottom: 5rem;
+}
+
+.account-intro {
+  max-width: 650px;
+  margin-bottom: 2rem;
+}
+
+.account-intro h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 5vw, 3.7rem);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.account-intro p {
+  margin: 0.9rem 0 0;
+  color: var(--color-muted);
+  font-size: 1.08rem;
+}
+
+.account-panel {
+  padding: clamp(1.2rem, 4vw, 2rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.account-status {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.account-status:empty {
+  display: none;
+}
+
+.account-panel h2 {
+  margin: 0 0 0.45rem;
+  font-size: 1.35rem;
+  letter-spacing: -0.025em;
+}
+
+.account-panel h3 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.account-panel > div > p {
+  color: var(--color-muted);
+}
+
+.account-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.account-section-heading .token-status {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.token-warning {
+  max-width: 70ch;
+  margin: 1.4rem 0;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--color-accent);
+  color: var(--color-muted);
+}
+
+.token-result {
+  margin-top: 1.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.token-result h3 {
+  margin-top: 0;
+}
+
+.token-value-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.65rem;
+}
+
+.api-token {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9rem;
+}
+
+.kiro-config-panel {
+  margin-top: 1.5rem;
+}
+
+.kiro-config-panel h3 {
+  margin-top: 0;
+}
+
+.kiro-config-panel pre {
+  margin: 0 0 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .account-main {
+    width: calc(100% - 1rem);
+    padding-top: 2.75rem;
+  }
+
+  .account-section-heading,
+  .token-value-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .account-section-heading > button {
+    align-self: flex-start;
+  }
+}
