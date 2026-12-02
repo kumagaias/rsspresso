@@ -8,7 +8,11 @@ on:
 
 env:
   AWS_REGION: ap-northeast-1
-  NODE_VERSION: '20'
+  NODE_VERSION: '22'
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -64,23 +68,32 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-to-assume: arn:aws:iam::843925270284:role/GitHubActionsRole
           aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify ZIP deployment target
+        run: |
+          for name in rsspresso-api-prd rsspresso-scheduler-prd; do
+            package_type=$(aws lambda get-function --function-name "$name" --query 'Configuration.PackageType' --output text)
+            if [ "$package_type" != Zip ]; then
+              echo "This workflow supports the existing ZIP functions only; deploy ECR images through the reviewed Terraform process." >&2
+              exit 1
+            fi
+          done
       
       - name: Build API Lambda
         run: |
           cd backend
-          npm ci --production
+          npm ci
           npm run build
-          cd dist
-          zip -r lambda.zip .
+          zip dist/lambda.zip dist/index.js
       
       - name: Deploy API Lambda
         run: |
-          aws s3 cp backend/dist/lambda.zip s3://rsspresso-lambda-prd-${{ secrets.AWS_ACCOUNT_ID }}/lambda.zip
+          aws s3 cp backend/dist/lambda.zip s3://rsspresso-lambda-prd-843925270284/lambda.zip
           aws lambda update-function-code \
             --function-name rsspresso-api-prd \
-            --s3-bucket rsspresso-lambda-prd-${{ secrets.AWS_ACCOUNT_ID }} \
+            --s3-bucket rsspresso-lambda-prd-843925270284 \
             --s3-key lambda.zip \
             --region ${{ env.AWS_REGION }}
           aws lambda wait function-updated \
@@ -96,10 +109,10 @@ jobs:
       
       - name: Deploy Scheduler Lambda
         run: |
-          aws s3 cp backend/dist/scheduler.zip s3://rsspresso-lambda-prd-${{ secrets.AWS_ACCOUNT_ID }}/scheduler.zip
+          aws s3 cp backend/dist/scheduler.zip s3://rsspresso-lambda-prd-843925270284/scheduler.zip
           aws lambda update-function-code \
             --function-name rsspresso-scheduler-prd \
-            --s3-bucket rsspresso-lambda-prd-${{ secrets.AWS_ACCOUNT_ID }} \
+            --s3-bucket rsspresso-lambda-prd-843925270284 \
             --s3-key scheduler.zip \
             --region ${{ env.AWS_REGION }}
           aws lambda wait function-updated \
@@ -108,7 +121,7 @@ jobs:
 
   deploy-frontend:
     name: Deploy Frontend
-    needs: test
+    needs: deploy-backend
     runs-on: ubuntu-latest
     
     permissions:
@@ -122,7 +135,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-to-assume: arn:aws:iam::843925270284:role/GitHubActionsRole
           aws-region: ${{ env.AWS_REGION }}
       
       - name: Deploy to S3
@@ -132,14 +145,7 @@ jobs:
             --exclude "node_modules/*" \
             --exclude ".DS_Store" \
             --exclude "generate-favicon.js" \
-            --cache-control "public, max-age=3600" \
-            --delete
-      
-      - name: Invalidate CloudFront cache
-        run: |
-          aws cloudfront create-invalidation \
-            --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
-            --paths "/*"
+            --cache-control "public, max-age=3600"
       
       - name: Wait for invalidation
         run: |

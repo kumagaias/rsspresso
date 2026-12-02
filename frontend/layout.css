@@ -64,7 +64,7 @@ nav a:hover {
 .hero-container {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: center;
+  align-items: start;
   gap: clamp(2rem, 4vw, 4rem);
 }
 
@@ -225,14 +225,32 @@ footer p {
 }
 
 @media (max-width: 900px) {
-  .hero-container,
   .setup-container {
     grid-template-columns: minmax(0, 1fr);
     gap: 2.25rem;
   }
 
+  .hero-container {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
   .hero-left {
-    max-width: 45rem;
+    display: contents;
+  }
+
+  .hero-title { order: 1; }
+  .hero-subtitle { order: 2; }
+  .hero-actions { order: 3; }
+  .hero-right {
+    order: 4;
+    width: 100%;
+    margin-top: 2rem;
+  }
+  .hero-still {
+    order: 5;
+    margin-top: 2rem;
   }
 }
 

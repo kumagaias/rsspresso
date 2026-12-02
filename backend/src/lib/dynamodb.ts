@@ -83,11 +83,12 @@ export interface FeedItem {
 }
 
 // Helper functions
-export async function getItem(PK: string, SK: string): Promise<any | null> {
+export async function getItem(PK: string, SK: string, consistentRead = false): Promise<any | null> {
   const result = await docClient.send(
     new GetCommand({
       TableName: TABLE_NAME,
       Key: { PK, SK },
+      ConsistentRead: consistentRead,
     })
   );
   return result.Item || null;
@@ -181,8 +182,8 @@ export async function batchWrite(items: any[]): Promise<void> {
 }
 
 // User operations
-export async function getUserProfile(userId: string): Promise<UserProfile | null> {
-  return getItem(`USER#${userId}`, 'PROFILE');
+export async function getUserProfile(userId: string, consistentRead = false): Promise<UserProfile | null> {
+  return getItem(`USER#${userId}`, 'PROFILE', consistentRead);
 }
 
 export async function replaceUserApiKey(

@@ -9,6 +9,17 @@ resource "aws_s3_bucket" "web" {
   }
 }
 
+# Keep the existing S3-managed AES256 default explicit in Terraform.
+resource "aws_s3_bucket_server_side_encryption_configuration" "web" {
+  bucket = aws_s3_bucket.web.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
 resource "aws_s3_bucket_public_access_block" "web" {
   bucket = aws_s3_bucket.web.id
 
@@ -24,6 +35,35 @@ resource "aws_cloudfront_origin_access_control" "s3" {
   origin_access_control_origin_type = "s3"
   signing_behavior                  = "always"
   signing_protocol                  = "sigv4"
+}
+
+# CloudFront-generated viewer address must be forwarded via an origin request
+# policy. Authorization is forwarded in the cache policy; all API caching is off.
+resource "aws_cloudfront_cache_policy" "api" {
+  name        = "rsspresso-api-no-cache"
+  min_ttl     = 0
+  default_ttl = 0
+  max_ttl     = 1
+  parameters_in_cache_key_and_forwarded_to_origin {
+    cookies_config { cookie_behavior = "none" }
+    headers_config {
+      header_behavior = "whitelist"
+      headers { items = ["Authorization"] }
+    }
+    query_strings_config { query_string_behavior = "all" }
+  }
+}
+
+resource "aws_cloudfront_origin_request_policy" "api" {
+  name = "rsspresso-api-request"
+  cookies_config { cookie_behavior = "none" }
+  query_strings_config { query_string_behavior = "all" }
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = ["CloudFront-Viewer-Address", "Origin", "Access-Control-Request-Method", "Access-Control-Request-Headers"]
+    }
+  }
 }
 
 # CloudFront Response Headers Policy for CORS
@@ -122,6 +162,10 @@ resource "aws_cloudfront_distribution" "main" {
 
   # Default behavior (S3 - Static Website)
   default_cache_behavior {
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.clean_urls.arn
+    }
     target_origin_id       = "s3"
     viewer_protocol_policy = "redirect-to-https"
     allowed_methods        = ["GET", "HEAD", "OPTIONS"]
@@ -146,21 +190,12 @@ resource "aws_cloudfront_distribution" "main" {
     path_pattern           = "/mcp"
     target_origin_id       = "api"
     viewer_protocol_policy = "https-only"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS", "POST"]
+    allowed_methods        = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
     cached_methods         = ["GET", "HEAD"]
     compress               = true
 
-    forwarded_values {
-      query_string = true
-      headers      = ["Authorization", "Origin", "CloudFront-Viewer-Address", "Access-Control-Request-Method", "Access-Control-Request-Headers"]
-      cookies {
-        forward = "none"
-      }
-    }
-
-    min_ttl     = 0
-    default_ttl = 0
-    max_ttl     = 0
+    cache_policy_id          = aws_cloudfront_cache_policy.api.id
+    origin_request_policy_id = aws_cloudfront_origin_request_policy.api.id
 
     response_headers_policy_id = aws_cloudfront_response_headers_policy.cors.id
   }
@@ -170,21 +205,12 @@ resource "aws_cloudfront_distribution" "main" {
     path_pattern           = "/v1/keys"
     target_origin_id       = "api"
     viewer_protocol_policy = "https-only"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS", "POST"]
+    allowed_methods        = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
     cached_methods         = ["GET", "HEAD"]
     compress               = true
 
-    forwarded_values {
-      query_string = false
-      headers      = ["Authorization", "Origin", "CloudFront-Viewer-Address", "Access-Control-Request-Method", "Access-Control-Request-Headers"]
-      cookies {
-        forward = "none"
-      }
-    }
-
-    min_ttl     = 0
-    default_ttl = 0
-    max_ttl     = 0
+    cache_policy_id          = aws_cloudfront_cache_policy.api.id
+    origin_request_policy_id = aws_cloudfront_origin_request_policy.api.id
 
     response_headers_policy_id = aws_cloudfront_response_headers_policy.cors.id
   }
@@ -193,21 +219,12 @@ resource "aws_cloudfront_distribution" "main" {
     path_pattern           = "/v1/*"
     target_origin_id       = "api"
     viewer_protocol_policy = "https-only"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS", "POST"]
+    allowed_methods        = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
     cached_methods         = ["GET", "HEAD"]
     compress               = true
 
-    forwarded_values {
-      query_string = true
-      headers      = ["Origin", "CloudFront-Viewer-Address", "Access-Control-Request-Method", "Access-Control-Request-Headers"]
-      cookies {
-        forward = "none"
-      }
-    }
-
-    min_ttl     = 0
-    default_ttl = 300    # 5 minutes for catalog
-    max_ttl     = 600    # 10 minutes for graveyard
+    cache_policy_id          = aws_cloudfront_cache_policy.api.id
+    origin_request_policy_id = aws_cloudfront_origin_request_policy.api.id
 
     response_headers_policy_id = aws_cloudfront_response_headers_policy.cors.id
   }
@@ -237,18 +254,34 @@ resource "aws_s3_bucket_policy" "web" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Principal = {
-        Service = "cloudfront.amazonaws.com"
-      }
-      Action   = "s3:GetObject"
-      Resource = "${aws_s3_bucket.web.arn}/*"
-      Condition = {
-        StringEquals = {
-          "AWS:SourceArn" = aws_cloudfront_distribution.main.arn
+    Statement = [
+      {
+        Sid    = "AllowCloudFrontRead"
+        Effect = "Allow"
+        Principal = {
+          Service = "cloudfront.amazonaws.com"
+        }
+        Action   = "s3:GetObject"
+        Resource = "${aws_s3_bucket.web.arn}/*"
+        Condition = {
+          StringEquals = {
+            "AWS:SourceArn" = aws_cloudfront_distribution.main.arn
+          }
+        }
+      },
+      {
+        Sid       = "DenyInsecureTransport"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:*"
+        Resource  = [aws_s3_bucket.web.arn, "${aws_s3_bucket.web.arn}/*"]
+        Condition = {
+          Bool = {
+            "aws:SecureTransport"       = "false"
+            "aws:PrincipalIsAWSService" = "false"
+          }
         }
       }
-    }]
+    ]
   })
 }

@@ -110,23 +110,11 @@ resource "aws_ecr_lifecycle_policy" "lambda" {
     rules = [
       {
         rulePriority = 1
-        description  = "Keep the five most recent release images"
+        description  = "Keep the three most recently pushed images"
         selection = {
-          tagStatus     = "tagged"
-          tagPrefixList = ["release-"]
+          tagStatus     = "any"
           countType     = "imageCountMoreThan"
-          countNumber   = 5
-        }
-        action = { type = "expire" }
-      },
-      {
-        rulePriority = 2
-        description  = "Remove untagged build layers after seven days"
-        selection = {
-          tagStatus   = "untagged"
-          countType   = "sinceImagePushed"
-          countUnit   = "days"
-          countNumber = 7
+          countNumber   = 3
         }
         action = { type = "expire" }
       }
@@ -219,7 +207,13 @@ resource "aws_iam_role_policy" "lambda_bedrock" {
         "bedrock:InvokeModel"
       ]
       Resource = [
-        "arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.nova-micro-v1:0"
+        "arn:aws:bedrock:ap-northeast-1:${data.aws_caller_identity.current.account_id}:inference-profile/apac.amazon.nova-micro-v1:0",
+        "arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.nova-micro-v1:0",
+        "arn:aws:bedrock:ap-northeast-2::foundation-model/amazon.nova-micro-v1:0",
+        "arn:aws:bedrock:ap-northeast-3::foundation-model/amazon.nova-micro-v1:0",
+        "arn:aws:bedrock:ap-south-1::foundation-model/amazon.nova-micro-v1:0",
+        "arn:aws:bedrock:ap-southeast-1::foundation-model/amazon.nova-micro-v1:0",
+        "arn:aws:bedrock:ap-southeast-2::foundation-model/amazon.nova-micro-v1:0"
       ]
     }]
   })
@@ -248,10 +242,11 @@ resource "aws_lambda_function" "api" {
       DYNAMODB_TABLE = aws_dynamodb_table.main.name
       STAGE          = "prd"
       BEDROCK_REGION = var.aws_region
-      BEDROCK_MODEL_ID = "amazon.nova-micro-v1:0"
+      BEDROCK_MODEL_ID = "apac.amazon.nova-micro-v1:0"
+      EMAIL_TOKEN_ENABLED = tostring(var.email_token_enabled)
       COGNITO_USER_POOL_ID = aws_cognito_user_pool.rsspresso.id
-      COGNITO_CLIENT_ID = var.cognito_google_login_enabled ? aws_cognito_user_pool_client.web[0].id : ""
-      COGNITO_DOMAIN = var.cognito_google_login_enabled ? "https://${aws_cognito_user_pool_domain.rsspresso.domain}.auth.${var.aws_region}.amazoncognito.com" : ""
+      COGNITO_CLIENT_ID = var.cognito_login_enabled ? aws_cognito_user_pool_client.web[0].id : ""
+      COGNITO_DOMAIN = var.cognito_login_enabled ? "https://${aws_cognito_user_pool_domain.rsspresso[0].domain}.auth.${var.aws_region}.amazoncognito.com" : ""
     }
   }
 
@@ -279,10 +274,11 @@ resource "aws_lambda_function" "api_ecr" {
       DYNAMODB_TABLE   = aws_dynamodb_table.main.name
       STAGE            = "prd"
       BEDROCK_REGION   = var.aws_region
-      BEDROCK_MODEL_ID = "amazon.nova-micro-v1:0"
+      BEDROCK_MODEL_ID = "apac.amazon.nova-micro-v1:0"
+      EMAIL_TOKEN_ENABLED = tostring(var.email_token_enabled)
       COGNITO_USER_POOL_ID = aws_cognito_user_pool.rsspresso.id
-      COGNITO_CLIENT_ID = var.cognito_google_login_enabled ? aws_cognito_user_pool_client.web[0].id : ""
-      COGNITO_DOMAIN = var.cognito_google_login_enabled ? "https://${aws_cognito_user_pool_domain.rsspresso.domain}.auth.${var.aws_region}.amazoncognito.com" : ""
+      COGNITO_CLIENT_ID = var.cognito_login_enabled ? aws_cognito_user_pool_client.web[0].id : ""
+      COGNITO_DOMAIN = var.cognito_login_enabled ? "https://${aws_cognito_user_pool_domain.rsspresso[0].domain}.auth.${var.aws_region}.amazoncognito.com" : ""
     }
   }
 
@@ -298,7 +294,7 @@ resource "aws_lambda_function" "api_ecr" {
 # Lambda Function URL
 resource "aws_lambda_function_url" "api" {
   function_name      = aws_lambda_function.api.function_name
-  authorization_type = var.lambda_image_tag == "" ? "NONE" : "AWS_IAM"
+  authorization_type = "NONE"
 
   # CORS disabled here - CloudFront will handle CORS to avoid duplicate headers
 }

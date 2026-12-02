@@ -24,7 +24,7 @@ export function publicCognitoConfig() {
 }
 
 export async function requireCognitoUser(event: APIGatewayProxyEventV2): Promise<string> {
-  if (!verifier || !domain) throw new HttpError('Google sign-in is not configured', 503);
+  if (!verifier || !domain) throw new HttpError('Sign-in is not configured', 503);
 
   const authorization = headerValue(event.headers, 'authorization') || '';
   const match = authorization.match(/^Bearer\s+([^\s]+)$/i);

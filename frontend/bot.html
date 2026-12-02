@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>rsspresso Bot Information</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261203-2">
 </head>
 <body>
   <header>
@@ -32,7 +32,7 @@
         <p>
           The rsspresso bot fetches RSS and Atom feeds to provide up-to-date content
           to AI agents and their users. We respect websites and follow best practices
-          for responsible crawling.
+          to make feed discovery and article links available to users.
         </p>
 
         <h2>User-Agent</h2>
@@ -41,10 +41,8 @@
         <h2>What We Do</h2>
         <ul>
           <li>Fetch publicly available RSS and Atom feeds</li>
-          <li>Store only metadata: title, link, summary, and publication date</li>
-          <li>Respect robots.txt directives</li>
-          <li>Use conditional fetching (ETag, Last-Modified) to minimize requests</li>
-          <li>Rate limit requests to avoid overloading servers</li>
+          <li>Store feed metadata and article titles, links, and publication dates</li>
+          <li>New feeds are registered without article summaries unless their reuse is approved</li>
           <li>Provide SSRF protection to prevent abuse</li>
         </ul>
 
@@ -53,33 +51,18 @@
           <li>We do NOT store or redistribute full article content</li>
           <li>We do NOT bypass paywalls or access restrictions</li>
           <li>We do NOT scrape content without site owner consent (except public RSS feeds)</li>
-          <li>We do NOT generate RSS for sites without DNS ownership verification</li>
+          <li>We do NOT generate RSS for third-party websites</li>
         </ul>
-
-        <h2>How to Block Our Bot</h2>
-        <p>If you want to prevent rsspresso from accessing your feeds, add this to your robots.txt:</p>
-        <pre><code>User-agent: rsspresso
-Disallow: /</code></pre>
 
         <h2>How to Remove Your Feed</h2>
         <p>
           If your feed is in our catalog and you want it removed, please contact us at:
           <a href="mailto:abuse@rsspresso.kumagaias.com">abuse@rsspresso.kumagaias.com</a>
         </p>
-        <p>
-          We will process removal requests within 48 hours.
-        </p>
-
-        <h2>Generated Feeds (Owner Consent Required)</h2>
-        <p>
-          rsspresso can generate RSS feeds for websites that don't have one, but ONLY
-          after the site owner verifies ownership via DNS TXT record. We do not generate
-          feeds for third-party sites without consent.
-        </p>
-        <p>
-          If you see a generated feed for your domain that you didn't authorize,
-          please contact us immediately.
-        </p>
+        <h2>Feed directory attribution</h2>
+        <p>Candidate URLs are informed by <a href="https://github.com/rumca-js/awesome-database-feeds">Internet-feeds</a>
+          by rumca-js and contributors, available under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+          We independently check and select entries; inclusion does not imply endorsement.</p>
 
         <h2>Contact</h2>
         <ul>
@@ -97,7 +80,7 @@ Disallow: /</code></pre>
           <li>User interests (keywords for filtering)</li>
           <li>Subscription lists (which feeds you follow)</li>
           <li>Feed metadata (public information from feeds)</li>
-          <li>Google account information provided through Cognito sign-in</li>
+          <li>Email address provided through Cognito sign-in</li>
           <li>Hashed client IP addresses for request rate limits</li>
         </ul>
         <p>
@@ -123,7 +106,7 @@ Disallow: /</code></pre>
       <p>&copy; 2026 rsspresso - MIT License</p>
       <nav class="footer-nav">
         <a href="https://github.com/kumagaias/rsspresso" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="/bot.html">Bot Info</a>
+        <a href="/bot">Bot Info</a>
         <a href="mailto:abuse@rsspresso.kumagaias.com">Report Abuse</a>
       </nav>
     </div>

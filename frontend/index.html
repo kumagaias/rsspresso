@@ -7,7 +7,7 @@
   <meta name="description" content="Find, verify, and keep independent RSS feeds with rsspresso.">
   <title>rsspresso, keep good feeds alive</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261203-2">
 </head>
 <body>
   <header>
@@ -17,10 +17,10 @@
         <span>rsspresso</span>
       </a>
       <nav aria-label="Main navigation">
-        <a href="/chat.html">Discover</a>
-        <a href="#catalog">Catalog</a>
-        <a href="#setup">Connect Kiro</a>
-        <a href="/account.html">My page</a>
+        <a href="/chat" data-i18n="discover">Discover</a>
+        <a href="#setup" data-i18n="mcp">MCP</a>
+        <a href="#catalog" data-i18n="catalog">Catalog</a>
+      <label class="language-control"><span class="visually-hidden">Language</span><select data-language-select aria-label="Language"><option value="en">EN</option><option value="ja">日本語</option></select></label>
       </nav>
     </div>
   </header>
@@ -29,21 +29,22 @@
     <section id="hero" class="hero">
       <div class="container hero-container">
         <div class="hero-left">
-          <h1 class="hero-title">Follow the sources worth keeping.</h1>
-          <p class="hero-subtitle">Find real RSS feeds, verify them, and add them to your reading index.</p>
+          <h1 class="hero-title" data-i18n="heroTitle">Follow the sources worth keeping.</h1>
+          <p class="hero-subtitle" data-i18n="heroSubtitle">Find real RSS feeds, verify them, and add them to your reading index.</p>
           <div class="hero-actions">
-            <a href="/chat.html" class="button">Discover feeds</a>
-            <a href="#catalog" class="text-link">Browse the catalog</a>
+            <a href="/chat" class="button" data-i18n="discoverFeeds">Discover feeds</a>
+            <a href="#catalog" class="text-link" data-i18n="browseCatalog">Browse the catalog</a>
           </div>
           <figure class="hero-still">
             <img
               src="/images/reading-desk.jpg"
               alt="Open printed newsletters beside a cup of espresso on a sunlit desk"
+              data-i18n-alt="stillAlt"
               width="1672"
               height="941"
               fetchpriority="high"
             >
-            <figcaption>Independent publishing, one feed at a time.</figcaption>
+            <figcaption data-i18n="stillCaption">Independent publishing, one feed at a time.</figcaption>
           </figure>
         </div>
 
@@ -51,29 +52,29 @@
           <section class="hero-chat-container" aria-label="RSS feed assistant">
             <div class="hero-chat-header">
               <div>
-                <h2>Find a feed</h2>
-                <p>Describe a topic or paste a website.</p>
+                <h2 data-i18n="findFeed">Find a feed</h2>
+                <p data-i18n="findFeedHint">Describe a topic or paste a website.</p>
               </div>
-              <a class="text-link" href="/chat.html">Open chat</a>
+              <a class="text-link" href="/chat" data-i18n="openChat">Open chat</a>
             </div>
             <div id="hero-chat-messages" class="hero-chat-messages" role="log" aria-live="polite" aria-relevant="additions">
               <div class="hero-message assistant">
-                <div class="hero-message-text">Ask for a topic or share a website URL. I’ll check it for real feeds.</div>
+                <div class="hero-message-text" data-i18n="greeting">Ask for a topic or share a website URL. I’ll check it for real feeds.</div>
               </div>
             </div>
             <form id="hero-chat-form" class="hero-chat-input">
-              <label class="visually-hidden" for="hero-chat-input">Describe the feeds you want to find</label>
+              <label class="visually-hidden" for="hero-chat-input" data-i18n="describeFeeds">Describe the feeds you want to find</label>
               <input
                 type="text"
                 id="hero-chat-input"
-                placeholder="Try “Japanese climate research”"
+                data-i18n-placeholder="heroPlaceholder" placeholder="Try “Japanese climate research”"
                 autocomplete="off"
                 maxlength="1000"
                 required
               >
-              <button class="button-secondary" type="submit" aria-label="Send message">Send</button>
+              <button class="button-secondary" type="submit" aria-label="Send message" data-i18n-aria="sendMessage" data-i18n="send">Send</button>
             </form>
-            <p class="hero-chat-hint">Feeds are checked before they appear. They are saved only when you choose to add them.</p>
+            <p class="hero-chat-hint" data-i18n="autoAddHint">Feeds are validated before being added to the index.</p>
           </section>
         </div>
       </div>
@@ -81,23 +82,23 @@
 
     <section id="how-it-works" class="how-it-works">
       <div class="container">
-        <h2>From discovery to a living index</h2>
+        <h2 data-i18n="flowTitle">From discovery to a living index</h2>
         <div class="flow">
           <article class="flow-step">
-            <h3>Discover</h3>
-            <p>Search existing feeds or ask for new publishers.</p>
+            <h3 data-i18n="discover">Discover</h3>
+            <p data-i18n="flowDiscover">Search existing feeds or ask for new publishers.</p>
           </article>
           <article class="flow-step">
-            <h3>Verify</h3>
-            <p>Check that each result is a working RSS or Atom feed.</p>
+            <h3 data-i18n="verify">Verify</h3>
+            <p data-i18n="flowVerify">Check that each result is a working RSS or Atom feed.</p>
           </article>
           <article class="flow-step">
-            <h3>Add</h3>
-            <p>Choose which verified feeds belong in the shared catalog.</p>
+            <h3 data-i18n="add">Add</h3>
+            <p data-i18n="flowAdd">Verified feeds are added to the shared catalog.</p>
           </article>
           <article class="flow-step">
-            <h3>Keep</h3>
-            <p>Track feed health and find sources that have moved.</p>
+            <h3 data-i18n="keep">Keep</h3>
+            <p data-i18n="flowKeep">Track feed health and find sources that have moved.</p>
           </article>
         </div>
       </div>
@@ -106,12 +107,35 @@
     <section id="setup" class="setup">
       <div class="container setup-container">
         <div>
-          <h2>Connect rsspresso to Kiro</h2>
-          <p class="section-subtitle">Sign in with Google to issue and manage one API token for MCP.</p>
-          <a href="/account.html" class="button">Open my page</a>
+          <h2 data-i18n="connectTitle">Connect your MCP client</h2>
+          <p id="token-pending" class="section-subtitle" data-i18n="tokenPending">Email-based token issuance is being prepared. Existing tokens are currently unavailable.</p>
+          <p data-i18n="connectHint">Use the endpoint and Bearer token with any MCP client that supports remote HTTP connections.</p>
+          <div id="token-issuance" class="token-issuance" hidden>
+            <form id="token-email-form" class="token-step">
+              <label for="token-email" data-i18n="tokenEmailLabel">Email address</label>
+              <input id="token-email" type="email" maxlength="254" autocomplete="email" required>
+              <button class="button-small" type="submit" data-i18n="tokenSendCode">Send verification code</button>
+            </form>
+            <form id="token-code-form" class="token-step" hidden>
+              <label for="token-code" data-i18n="tokenCodeLabel">Verification code</label>
+              <input id="token-code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required>
+              <button id="token-verify" class="button-small" type="submit" data-i18n="tokenVerify">Verify and issue token</button>
+              <button id="token-replace" class="button-small" type="button" hidden data-i18n="tokenReplace">Replace token</button>
+              <button id="token-change-email" class="button-small" type="button" data-i18n="tokenChangeEmail">Use another email</button>
+            </form>
+            <p id="token-status" role="status" aria-live="polite"></p>
+            <div id="token-result" class="token-result" tabindex="-1" hidden>
+              <p data-i18n="tokenIssued">Save this token now. It is shown only once.</p>
+              <code id="token-value"></code>
+              <div class="token-actions">
+                <button id="token-copy" class="button-small" type="button" data-i18n="tokenCopy">Copy token</button>
+                <button id="token-clear" class="button-small" type="button" data-i18n="tokenClear">Hide token</button>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="setup-config">
-          <h3>Add this to your Kiro MCP settings</h3>
+          <h3 data-i18n="configTitle">Example MCP configuration</h3>
           <pre><code id="kiro-config">{
   "mcpServers": {
     "rsspresso": {
@@ -122,54 +146,46 @@
     }
   }
 }</code></pre>
-          <button id="copy-kiro" class="button-small" type="button">Copy config</button>
+          <button id="copy-kiro" class="button-small" type="button" data-i18n="copy">Copy config</button>
         </div>
       </div>
     </section>
 
     <section id="catalog" class="catalog">
       <div class="container">
-        <h2>Feed catalog</h2>
-        <p class="section-subtitle">A community-grown index of verified sources.</p>
+        <h2 data-i18n="catalogTitle">Feed catalog</h2>
+        <p class="section-subtitle" data-i18n="catalogHint">A community-grown index of verified sources.</p>
         <div class="filters">
           <label>
-            <span class="visually-hidden">Filter by topic</span>
-            <input id="topic-filter" class="filter-select" type="search" maxlength="80" placeholder="Any topic" aria-label="Filter by topic">
+            <span class="visually-hidden" data-i18n="filterTopic">Filter by topic</span>
+            <input id="topic-filter" class="filter-select" type="search" maxlength="80" data-i18n-placeholder="anyTopic" placeholder="Any topic" aria-label="Filter by topic" data-i18n-aria="filterTopic">
           </label>
           <label>
-            <span class="visually-hidden">Filter by language</span>
+            <span class="visually-hidden" data-i18n="filterLanguage">Filter by language</span>
             <select id="lang-filter" class="filter-select">
-              <option value="">All languages</option>
-              <option value="en">English</option>
-              <option value="ja">Japanese</option>
+              <option value="" data-i18n="allLanguages">All languages</option>
+              <option value="en" data-i18n="english">English</option>
+              <option value="ja" data-i18n="japanese">Japanese</option>
+            </select>
+          </label>
+          <label>
+            <span class="visually-hidden" data-i18n="filterStatus">Filter by status</span>
+            <select id="status-filter" class="filter-select">
+              <option value="active" data-i18n="activeFeeds">Active feeds</option>
+              <option value="inactive" data-i18n="inactiveFeeds">Inactive feeds</option>
+              <option value="all" data-i18n="allStatuses">All statuses</option>
             </select>
           </label>
         </div>
         <div id="catalog-list" class="feed-grid" aria-live="polite"></div>
+        <nav class="catalog-pagination" aria-label="Catalog pages">
+          <button id="catalog-prev" class="button-secondary" type="button" disabled data-i18n="previous">Previous</button>
+          <span id="catalog-page" aria-live="polite">Page 1</span>
+          <button id="catalog-next" class="button-secondary" type="button" disabled data-i18n="next">Next</button>
+        </nav>
       </div>
     </section>
 
-    <section id="graveyard" class="graveyard">
-      <div class="container">
-        <h2>Feeds that went quiet</h2>
-        <p class="section-subtitle">See what stopped updating and what has been found again.</p>
-        <div class="stats" aria-label="Feed health statistics">
-          <div class="stat-card">
-            <div id="dead-count" class="stat-number">…</div>
-            <div class="stat-label">Feeds gone quiet</div>
-          </div>
-          <div class="stat-card">
-            <div id="revived-count" class="stat-number">…</div>
-            <div class="stat-label">Feeds recovered</div>
-          </div>
-          <div class="stat-card">
-            <div id="resurrection-rate" class="stat-number">…</div>
-            <div class="stat-label">Recovery rate</div>
-          </div>
-        </div>
-        <div id="graveyard-list" class="feed-grid" aria-live="polite"></div>
-      </div>
-    </section>
   </main>
 
   <footer>
@@ -177,13 +193,15 @@
       <p>© 2026 rsspresso. MIT License.</p>
       <nav class="footer-nav" aria-label="Footer navigation">
         <a href="https://github.com/kumagaias/rsspresso" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="/bot.html">Bot information</a>
-        <a href="mailto:abuse@rsspresso.kumagaias.com">Report abuse</a>
+        <a href="/bot" data-i18n="botInfo">Bot information</a>
+        <a href="mailto:abuse@rsspresso.kumagaias.com" data-i18n="reportAbuse">Report abuse</a>
       </nav>
     </div>
   </footer>
 
-  <script src="app.js" defer></script>
-  <script src="chat-ui.js" defer></script>
+  <script src="/i18n.js?v=20261203-2" defer></script>
+  <script src="app.js?v=20261203-1" defer></script>
+  <script src="/token-ui.js?v=20261203-2" defer></script>
+  <script src="chat-ui.js?v=20261203-1" defer></script>
 </body>
 </html>

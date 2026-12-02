@@ -12,6 +12,8 @@ import {
 import { handleGetDigest, handleSetInterests, handleGetInterests } from './digest.js';
 import { handleSearchCatalog, handleReportFeed } from './catalog.js';
 import { handleCheckFeedHealth, handleResurrectFeed } from './health.js';
+import { suggestTopicFeeds } from './chat.js';
+import { handleGetFeedArticles } from './articles.js';
 
 const MCP_TOOLS = [
   {
@@ -22,6 +24,14 @@ const MCP_TOOLS = [
       lang: { type: 'string', enum: ['en', 'ja'] },
       limit: { type: 'number', minimum: 1, maximum: 50 },
     }),
+  },
+  {
+    name: 'suggest_feeds',
+    description: 'Suggest and validate publisher feeds for a topic, then add validated feeds to the catalog when possible.',
+    inputSchema: objectSchema({
+      topic: { type: 'string', maxLength: 80 },
+      lang: { type: 'string', enum: ['en', 'ja'] },
+    }, ['topic']),
   },
   {
     name: 'discover_feeds',
@@ -53,6 +63,14 @@ const MCP_TOOLS = [
     inputSchema: objectSchema({ keywords: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 80 } } }, ['keywords']),
   },
   { name: 'get_interests', description: 'Get current interest keywords.', inputSchema: objectSchema({}) },
+  {
+    name: 'get_feed_articles',
+    description: 'Read recently cached article titles and links from a catalog feed.',
+    inputSchema: objectSchema({
+      feed_id: { type: 'string', maxLength: 100 },
+      limit: { type: 'number', minimum: 1, maximum: 50 },
+    }, ['feed_id']),
+  },
   {
     name: 'get_digest',
     description: 'Get unread articles that match the user’s interests.',
@@ -181,6 +199,14 @@ async function handleToolCall(name: string, rawArgs: unknown, userId: string): P
     }
     case 'discover_feeds':
       return handleDiscoverFeeds(validHttpUrl(args.url), userId);
+    case 'suggest_feeds': {
+      const topic = requiredString(args.topic, 80);
+      const lang = args.lang === undefined ? 'en' : enumValue(args.lang, ['en', 'ja']);
+      const quota = await consumeRateLimit('discover_daily', userId, 50, 24 * 60 * 60 * 1000);
+      if (!quota.allowed) throw new HttpError('Daily discovery quota exceeded', 429);
+      const feeds = await suggestTopicFeeds(topic, lang);
+      return { feeds, total: feeds.length };
+    }
     case 'submit_feed':
       return handleSubmitFeed(validHttpUrl(args.url), freeFormStrings(args.topics, 5, 80), userId);
     case 'subscribe':
@@ -199,6 +225,8 @@ async function handleToolCall(name: string, rawArgs: unknown, userId: string): P
         limit: optionalInteger(args.limit, 1, 50) ?? 20,
         budget_tokens: optionalInteger(args.budget_tokens, 100, 8000) ?? 2000,
       });
+    case 'get_feed_articles':
+      return handleGetFeedArticles(requiredString(args.feed_id, 100), optionalInteger(args.limit, 1, 50) ?? 20);
     case 'report_feed':
       return handleReportFeed(requiredString(args.feed_id, 100), requiredString(args.reason, 500), userId);
     case 'check_feed_health':

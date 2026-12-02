@@ -19,13 +19,13 @@ output "cognito_user_pool_id" {
 }
 
 output "cognito_domain" {
-  description = "Managed Cognito domain used for Google sign-in"
-  value       = "https://${aws_cognito_user_pool_domain.rsspresso.domain}.auth.${var.aws_region}.amazoncognito.com"
+  description = "Managed Cognito domain used for email sign-in"
+  value       = var.cognito_login_enabled ? "https://${aws_cognito_user_pool_domain.rsspresso[0].domain}.auth.${var.aws_region}.amazoncognito.com" : null
 }
 
 output "cognito_app_client_id" {
-  description = "Public OAuth client ID, when Google login is enabled"
-  value       = var.cognito_google_login_enabled ? aws_cognito_user_pool_client.web[0].id : null
+  description = "Public OAuth client ID for email sign-in"
+  value       = var.cognito_login_enabled ? aws_cognito_user_pool_client.web[0].id : null
 }
 
 output "cloudfront_domain" {

@@ -1,13 +1,22 @@
 import { handleChat } from './chat.js';
 import { discoverFeeds } from '../lib/feed-discovery.js';
 import { createChatPlan } from '../lib/chat-ai.js';
+import { handleSearchCatalog } from './catalog.js';
+import { handlePublicAddFeed } from './discover.js';
+import { consumeRateLimit } from '../lib/rateLimit.js';
 
 jest.mock('./catalog.js', () => ({ handleSearchCatalog: jest.fn() }));
 jest.mock('../lib/feed-discovery.js', () => ({ discoverFeeds: jest.fn() }));
 jest.mock('../lib/chat-ai.js', () => ({ createChatPlan: jest.fn() }));
+jest.mock('./discover.js', () => ({ handlePublicAddFeed: jest.fn() }));
+jest.mock('../lib/rateLimit.js', () => ({ consumeRateLimit: jest.fn() }));
 
 describe('chat discovery', () => {
-  beforeEach(() => jest.resetAllMocks());
+  beforeEach(() => {
+    jest.resetAllMocks();
+    (consumeRateLimit as jest.Mock).mockResolvedValue({ allowed: true });
+    (handlePublicAddFeed as jest.Mock).mockResolvedValue({ existing: false });
+  });
 
   it('returns only validated feeds for a Japanese URL request', async () => {
     (discoverFeeds as jest.Mock).mockResolvedValue([
@@ -15,9 +24,17 @@ describe('chat discovery', () => {
       { valid: false, url: 'https://example.com/bad', title: 'Bad' },
     ]);
     const result = await handleChat('https://example.com/ のRSSを探して', 'ja');
-    expect(result.response).toContain('確認できた');
-    expect(result.feeds).toEqual([{ title: 'News', url: 'https://example.com/feed', description: 'Updates', topics: [], verified: true }]);
+    expect(result.response).toContain('登録を試みました');
+    expect(result.feeds).toEqual([{ title: 'News', url: 'https://example.com/feed', description: 'Updates', topics: [], verified: true, saved: true }]);
+    expect(handlePublicAddFeed).toHaveBeenCalledWith('https://example.com/feed', []);
     expect(createChatPlan).not.toHaveBeenCalled();
+  });
+
+  it('reports an unsaved candidate if revalidation or registration fails', async () => {
+    (discoverFeeds as jest.Mock).mockResolvedValue([{ valid: true, url: 'https://example.com/feed', title: 'News' }]);
+    (handlePublicAddFeed as jest.Mock).mockRejectedValue(new Error('Invalid feed'));
+    const result = await handleChat('https://example.com/', 'en');
+    expect(result.feeds[0].saved).toBe(false);
   });
 
   it('checks suggested publisher sites and reports when none pass', async () => {
@@ -29,5 +46,19 @@ describe('chat discovery', () => {
     expect(result.feeds).toEqual([]);
     expect(result.response).toContain('could not verify');
     expect(discoverFeeds).toHaveBeenCalledWith('https://example.com/');
+  });
+
+  it('looks for verified sources when a topic is absent from the catalog', async () => {
+    (createChatPlan as jest.Mock)
+      .mockResolvedValueOnce({ intent: 'search', reply: 'Searching.', topics: ['SRE'], websiteUrls: [] })
+      .mockResolvedValueOnce({ intent: 'discover', reply: '', topics: ['SRE'], websiteUrls: ['https://example.com/'] });
+    (handleSearchCatalog as jest.Mock).mockResolvedValue({ feeds: [] });
+    (discoverFeeds as jest.Mock).mockResolvedValue([
+      { valid: true, url: 'https://example.com/feed', title: 'SRE' },
+      { valid: false, url: 'https://example.com/broken' },
+    ]);
+    const result = await handleChat('Find SRE feeds', 'en');
+    expect(result.feeds.map(feed => feed.url)).toEqual(['https://example.com/feed']);
+    expect(result.response).toContain('newly discovered');
   });
 });

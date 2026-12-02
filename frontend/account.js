@@ -2,11 +2,11 @@ const accountLanguage = (navigator.language || 'en').toLowerCase().startsWith('j
 const messages = {
   en: {
     title: 'Your rsspresso access',
-    description: 'Sign in with Google to issue and manage your MCP API token.',
+    description: 'Sign in with an email code to issue and manage your MCP API token.',
     loading: 'Checking sign-in…',
     signInHeading: 'Sign in to continue',
-    signInDescription: 'Your account keeps token issuance tied to one Google identity.',
-    signIn: 'Continue with Google',
+    signInDescription: 'We will email you a one-time sign-in code.',
+    signIn: 'Continue with email',
     tokenHeading: 'MCP API token',
     signOut: 'Sign out',
     tokenWarning: 'Anyone holding this Bearer token can use your MCP account. Treat it like a password. A new token replaces the previous one and is shown only once; save it in a password manager because it cannot be viewed again.',
@@ -17,8 +17,8 @@ const messages = {
     copyToken: 'Copy token',
     kiroHeading: 'Kiro MCP settings',
     copyConfig: 'Copy Kiro config',
-    notConfigured: 'Google sign-in is not configured yet. Please try again later.',
-    connected: 'Google account connected.',
+    notConfigured: 'Email sign-in is not configured yet. Please try again later.',
+    connected: 'Signed in.',
     noToken: 'No API token has been issued for this account.',
     tokenIssued: 'Token issued {date}. The token itself cannot be retrieved.',
     rotateConfirm: 'Rotating your token immediately revokes the current one. Continue?',
@@ -31,15 +31,15 @@ const messages = {
     conflict: 'Your token changed in another request. Reload this page before trying again.',
     unavailable: 'The service is temporarily unavailable. Please try again shortly.',
     genericError: 'Something went wrong. Please try again.',
-    authError: 'Google sign-in could not be completed. Please try again.',
+    authError: 'Sign-in could not be completed. Please try again.',
   },
   ja: {
     title: 'rsspresso アカウント',
-    description: 'Googleでログインして、MCP APIトークンを発行・管理します。',
+    description: 'メールの確認コードでログインし、MCP APIトークンを発行・管理します。',
     loading: 'ログイン状態を確認しています…',
     signInHeading: 'ログインして続ける',
-    signInDescription: 'Googleアカウントに紐づけてAPIトークンを発行します。',
-    signIn: 'Googleでログイン',
+    signInDescription: 'ログイン用のワンタイムコードをメールで送ります。',
+    signIn: 'メールでログイン',
     tokenHeading: 'MCP APIトークン',
     signOut: 'ログアウト',
     tokenWarning: 'Bearerトークンを持つ人は、あなたのMCPアカウントとして操作できます。パスワードのように管理してください。新しいトークンを発行すると前のトークンは無効になり、新しいトークンは一度だけ表示されます。パスワードマネージャーなどに保存してください。',
@@ -50,8 +50,8 @@ const messages = {
     copyToken: 'トークンをコピー',
     kiroHeading: 'Kiro MCP設定',
     copyConfig: 'Kiro設定をコピー',
-    notConfigured: 'Googleログインはまだ設定されていません。時間をおいて再度お試しください。',
-    connected: 'Googleアカウントでログインしています。',
+    notConfigured: 'メールログインはまだ設定されていません。時間をおいて再度お試しください。',
+    connected: 'ログインしています。',
     noToken: 'このアカウントのAPIトークンはまだ発行されていません。',
     tokenIssued: '{date} に発行済みです。トークン自体は再表示できません。',
     rotateConfirm: '再発行すると現在のトークンはすぐに無効になります。続けますか？',
@@ -64,7 +64,7 @@ const messages = {
     conflict: '別のリクエストでトークンが変更されました。ページを再読み込みしてから再度お試しください。',
     unavailable: 'サービスを一時的に利用できません。少し待ってから再度お試しください。',
     genericError: 'エラーが発生しました。もう一度お試しください。',
-    authError: 'Googleログインを完了できませんでした。もう一度お試しください。',
+    authError: 'ログインを完了できませんでした。もう一度お試しください。',
   },
 };
 
@@ -86,7 +86,7 @@ document.querySelectorAll('[data-i18n]').forEach((element) => {
   element.textContent = t(element.dataset.i18n);
 });
 
-document.getElementById('google-sign-in').addEventListener('click', beginGoogleSignIn);
+document.getElementById('email-sign-in').addEventListener('click', beginEmailSignIn);
 document.getElementById('sign-out').addEventListener('click', signOut);
 issueButton.addEventListener('click', issueToken);
 document.getElementById('copy-token').addEventListener('click', () => copyText(apiToken.textContent));
@@ -124,7 +124,7 @@ async function initializeAccount() {
   }
 }
 
-async function beginGoogleSignIn() {
+async function beginEmailSignIn() {
   try {
     const verifier = randomBase64Url(32);
     const state = randomBase64Url(24);
@@ -137,7 +137,8 @@ async function beginGoogleSignIn() {
       response_type: 'code',
       scope: 'openid email profile',
       redirect_uri: cognitoConfig.callbackUrl,
-      identity_provider: 'Google',
+      identity_provider: 'COGNITO',
+      lang: accountLanguage,
       state,
       code_challenge: challenge,
       code_challenge_method: 'S256',

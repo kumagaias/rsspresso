@@ -68,9 +68,28 @@ button:active:not(:disabled),
   font-size: 0.9rem;
 }
 
+.language-control select {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.token-issuance[hidden], .token-step[hidden], .token-result[hidden], #token-replace[hidden] { display: none; }
+.token-issuance { margin-top: 1.5rem; }
+.token-step { display: grid; gap: 0.6rem; justify-items: start; max-width: 28rem; }
+.token-step input { width: 100%; min-height: 44px; padding: 0.65rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); font: inherit; }
+.token-step label { font-weight: 650; }
+.token-result code { display: block; overflow-wrap: anywhere; padding: 0.8rem; background: var(--color-surface-muted); }
+.token-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; }
+
 .hero-chat-container {
   display: flex;
+  height: 470px;
   min-height: 470px;
+  padding: 0;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--color-border);
@@ -102,6 +121,7 @@ button:active:not(:disabled),
 .hero-chat-messages,
 .chat-messages {
   display: flex;
+  min-height: 0;
   flex: 1;
   flex-direction: column;
   gap: 0.85rem;
@@ -217,8 +237,29 @@ button:active:not(:disabled),
 }
 
 .typing {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   color: var(--color-muted);
-  font-style: italic;
+}
+
+.typing::before {
+  content: '';
+  width: 1em;
+  height: 1em;
+  flex: none;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-brand);
+  border-radius: 50%;
+  animation: loading-spin 0.8s linear infinite;
+}
+
+@keyframes loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing::before { animation: none; }
 }
 
 .hero-feed-card,

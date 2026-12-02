@@ -7,7 +7,7 @@ on:
 
 env:
   AWS_REGION: ap-northeast-1
-  NODE_VERSION: '20'
+  NODE_VERSION: '22'
 
 jobs:
   test:
@@ -52,73 +52,25 @@ jobs:
           name: coverage-report
           path: backend/coverage/
 
-  terraform-plan:
-    name: Terraform Plan
+  terraform-validate:
+    name: Terraform Validation
     runs-on: ubuntu-latest
-    if: contains(github.event.pull_request.changed_files, 'infra/')
-    
     permissions:
-      id-token: write
       contents: read
-      pull-requests: write
-    
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.5.0
-      
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-      
-      - name: Terraform Format Check
+      # Production state is local. CI cannot produce a meaningful plan until
+      # that state has been safely migrated to a shared backend.
+      - name: Initialize and validate
+        working-directory: infra/environments/prd
         run: |
-          cd infra/environments/prd
-          terraform fmt -check
-      
-      - name: Terraform Init
-        run: |
-          cd infra/environments/prd
-          terraform init
-      
-      - name: Terraform Plan
-        id: plan
-        run: |
-          cd infra/environments/prd
-          terraform plan -no-color -out=tfplan
-          terraform show -no-color tfplan > plan.txt
-        continue-on-error: true
-      
-      - name: Comment PR with Plan
-        uses: actions/github-script@v7
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const fs = require('fs');
-            const plan = fs.readFileSync('infra/environments/prd/plan.txt', 'utf8');
-            const output = `#### Terraform Plan 📝
-            <details><summary>Show Plan</summary>
-            
-            \`\`\`terraform
-            ${plan}
-            \`\`\`
-            
-            </details>
-            
-            *Pushed by: @${{ github.actor }}, Action: \`${{ github.event_name }}\`*`;
-            
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: output
-            });
+          terraform init -backend=false -input=false
+          terraform validate
 
   build-check:
     name: Build Check

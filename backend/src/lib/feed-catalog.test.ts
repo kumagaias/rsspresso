@@ -23,6 +23,7 @@ describe('catalog registration', () => {
     expect(command.input.TransactItems).toHaveLength(4);
     expect(command.input.TransactItems[0].Put.ConditionExpression).toBe('attribute_not_exists(PK)');
     expect(command.input.TransactItems[1].Put.Item.description).toBe('Updates');
+    expect(command.input.TransactItems[1].Put.Item.cacheSummaryAllowed).toBe(false);
     expect(command.input.TransactItems[2].Put.Item.TopicPK).toBe('TOPIC#sre');
     expect(command.input.TransactItems[2].Put.Item.topics).toEqual(['SRE', 'independent']);
     expect(result).toMatchObject({ title: 'Example', topics: ['SRE', 'independent'], existing: false });

@@ -10,6 +10,7 @@ import {
   putItem,
 } from '../lib/dynamodb.js';
 import { flagSuspiciousContent, sanitizeText } from '../lib/prompt-injection.js';
+import { summaryPolicyForItem } from '../lib/cache-policy.js';
 
 interface UserInterests {
   keywords: string[];
@@ -131,13 +132,15 @@ export async function handleGetDigest(
 
     if (!feedMeta) continue;
 
-    const score = calculateRelevanceScore(item, interests, feedMeta);
+    const policy = summaryPolicyForItem(feedMeta, String(item.link || ''));
+    const safeItem = { ...item, summary: policy ? item.summary || '' : '' };
+    const score = calculateRelevanceScore(safeItem, interests, feedMeta);
     if (score <= 0) continue; // Filter out excluded items
 
-    const reason = explainScore(item, interests, feedMeta);
+    const reason = explainScore(safeItem, interests, feedMeta);
 
     scoredItems.push({
-      item,
+      item: safeItem,
       feedMeta,
       score,
       reason,
@@ -161,6 +164,7 @@ export async function handleGetDigest(
       summary: sanitizeText(item.summary, 500),
       link: item.link,
       source: feedMeta.title,
+      ...(item.summary ? { rights: summaryPolicyForItem(feedMeta, item.link) } : {}),
       published: item.published || null,
       publishedDate: item.published ? new Date(item.published).toISOString() : null,
       reason,

@@ -41,10 +41,10 @@ export async function authenticate(apiKey: string): Promise<string | null> {
   }
 
   const apiKeyId = crypto.createHash('sha256').update(apiKey).digest('hex');
-  const mapping = await getItem(`APIKEY#${apiKeyId}`, 'USER');
+  const mapping = await getItem(`APIKEY#${apiKeyId}`, 'USER', true);
   if (mapping) {
     if (typeof mapping.userId !== 'string') return null;
-    const profile = await getUserProfile(mapping.userId);
+    const profile = await getUserProfile(mapping.userId, true);
     return profile?.apiKeyId === apiKeyId ? mapping.userId : null;
   }
 

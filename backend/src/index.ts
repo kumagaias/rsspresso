@@ -19,6 +19,7 @@ import { handleCatalogAPI, handleGraveyardAPI } from './handlers/catalog.js';
 import { ChatAiUnavailableError } from './lib/chat-ai.js';
 import { publicCognitoConfig, requireCognitoUser } from './lib/cognito.js';
 import { ApiKeyRotationConflictError, getUserProfile } from './lib/dynamodb.js';
+import { emailRateIdentity, InvalidEmailCodeError, normalizeEmail, sendVerificationCode, verifyEmailAndIssue } from './lib/email-token.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -46,10 +47,14 @@ export async function handler(
     if (path === '/mcp' && method === 'POST') return await handleMcp(event);
 
     if (path === '/v1/auth/config' && method === 'GET') {
-      return jsonResponse(event, 200, publicCognitoConfig(), { 'Cache-Control': 'public, max-age=300' });
+      return jsonResponse(event, 200, {
+        ...publicCognitoConfig(),
+        emailTokenEnabled: process.env.EMAIL_TOKEN_ENABLED === 'true',
+      }, { 'Cache-Control': 'no-store' });
     }
 
     if (path === '/v1/keys' && (method === 'GET' || method === 'POST')) {
+      if (process.env.EMAIL_TOKEN_ENABLED === 'true') throw new HttpError('Not found', 404);
       const userId = await requireCognitoUser(event);
       if (method === 'GET') {
         const profile = await getUserProfile(userId);
@@ -69,17 +74,43 @@ export async function handler(
       });
     }
 
+    if ((path === '/v1/token/email/request' || path === '/v1/token/email/verify') && method === 'POST') {
+      if (process.env.EMAIL_TOKEN_ENABLED !== 'true') throw new HttpError('Not found', 404);
+      const body = parseJsonBody(event, 2048);
+      assertAllowedKeys(body, path.endsWith('/request') ? ['email', 'language'] : ['email', 'language', 'code', 'challengeId', 'replace']);
+      const email = normalizeEmail(body.email);
+      if (!email) throw new HttpError('Invalid email address', 400);
+      const language = body.language === undefined ? 'en' : languageValue(body.language);
+      if (path.endsWith('/request')) {
+        await applyRateLimit(event, 'email_code_ip', 10);
+        await applyScopedRateLimit('email_code_total', 'all', 100);
+        await applyScopedRateLimit('email_code_address', emailRateIdentity(email), 3);
+        const challengeId = await sendVerificationCode(email, language);
+        return jsonResponse(event, 202, { message: 'If eligible, a verification code will be sent.', challengeId });
+      }
+      const code = requiredString(body.code, 8);
+      const challengeId = requiredString(body.challengeId, 36);
+      if (!/^\d{8}$/.test(code) || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(challengeId) || (body.replace !== undefined && typeof body.replace !== 'boolean')) throw new HttpError('Invalid verification request', 400);
+      await applyRateLimit(event, 'email_verify_ip', 20);
+      await applyScopedRateLimit('email_verify_total', 'all', 60);
+      await applyScopedRateLimit('email_verify_address', emailRateIdentity(email), 10);
+      return jsonResponse(event, 200, await verifyEmailAndIssue(email, code, challengeId, body.replace === true));
+    }
+
     if (path === '/v1/catalog' && method === 'GET') {
       const query = event.queryStringParameters || {};
       const topic = query.topic?.trim();
       if (topic && topic.length > 80) throw new HttpError('Topic is too long', 400);
       const lang = query.lang;
       if (lang && !['en', 'ja'].includes(lang)) throw new HttpError('Unsupported language', 400);
+      const status = query.status;
+      if (status && !['active', 'inactive', 'all'].includes(status)) throw new HttpError('Unsupported status', 400);
       const result = await handleCatalogAPI({
         topic,
         lang,
         limit: parseLimit(query.limit, 100),
         offset: query.offset,
+        status: status as 'active' | 'inactive' | 'all' | undefined,
       });
       return jsonResponse(event, 200, result, { 'Cache-Control': 'public, max-age=300' });
     }
@@ -116,6 +147,7 @@ export async function handler(
     return jsonResponse(event, 404, { error: 'Not found' });
   } catch (error) {
     if (error instanceof ApiKeyRotationConflictError) return jsonResponse(event, 409, { error: 'Token changed during issuance. Reload and try again.' });
+    if (error instanceof InvalidEmailCodeError) return jsonResponse(event, 400, { error: 'Invalid or expired verification code.' });
     if (error instanceof HttpError) return jsonResponse(event, error.statusCode, { error: error.message });
     if (error instanceof FeedInputError) return jsonResponse(event, 422, { error: error.message });
     if (error instanceof ChatAiUnavailableError || error instanceof RateLimitStoreUnavailableError) {

@@ -21,6 +21,12 @@ aws --profile "$AWS_PROFILE" --region "$AWS_REGION" ecr describe-repositories \
 REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 REPOSITORY_URI="${REGISTRY}/${REPOSITORY_NAME}"
 
+DOCKER_HOST="${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}"
+export DOCKER_HOST
+DOCKER_CONFIG="$(mktemp -d "${TMPDIR:-/tmp}/rsspresso-docker.XXXXXX")"
+export DOCKER_CONFIG
+trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
 aws --profile "$AWS_PROFILE" --region "$AWS_REGION" ecr get-login-password \
   | docker login --username AWS --password-stdin "$REGISTRY"
 

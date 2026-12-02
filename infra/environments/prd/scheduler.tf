@@ -83,7 +83,7 @@ resource "aws_iam_role_policy" "scheduler_lambda" {
   })
 }
 
-# EventBridge Scheduler: Fetch feeds (hourly)
+# EventBridge Scheduler: Fetch a rotating batch of feeds every 15 minutes.
 resource "aws_scheduler_schedule" "fetch_feeds" {
   name       = "rsspresso-fetch-feeds"
   group_name = "default"
@@ -92,7 +92,7 @@ resource "aws_scheduler_schedule" "fetch_feeds" {
     mode = "OFF"
   }
 
-  schedule_expression = "rate(1 hour)"
+  schedule_expression = "rate(15 minutes)"
 
   target {
     arn      = local.scheduler_arn

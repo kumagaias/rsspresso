@@ -27,19 +27,14 @@ RSS is convenient but dying due to challenges in discovering feeds, tracking bro
 
 ### 4. **Public Remote MCP** 🌐
 - No installation required
-- Google sign-in to issue one API token per account
-- Tokens are shown once; rotation revokes the previous token
+- Email-based token issuance is being prepared
 - Works with Kiro and Claude Desktop
 
 ## Quick Start
 
 ### For Users
 
-After the Google sign-in setup is configured and deployed (see [Google sign-in setup](docs/COGNITO_GOOGLE_LOGIN.md)):
-
-1. **Sign in and issue a token**: Visit [your rsspresso account](https://rsspresso.kumagaias.com/account.html), sign in with Google, then issue and save your API token. It is shown only once.
-
-2. **Add to Kiro**: Copy the generated configuration into `~/.kiro/settings/mcp.json`:
+Self-service token issuance is not yet available. Once a token has been issued, add this configuration to `~/.kiro/settings/mcp.json`:
 ```json
 {
   "mcpServers": {
@@ -53,7 +48,7 @@ After the Google sign-in setup is configured and deployed (see [Google sign-in s
 }
 ```
 
-3. **Try It**: Ask Kiro:
+Ask Kiro:
 - "Find RSS feeds about Rust programming"
 - "What's new in my subscriptions?"
 - "Check if my favorite blog is still updating"
@@ -92,7 +87,7 @@ CloudFront
      ├── MCP Endpoint (/mcp)
      ├── Catalog API (/v1/catalog)
      ├── Graveyard API (/v1/graveyard)
-     ├── Google account / token management (/v1/keys)
+     ├── Account / token management (/v1/keys)
      ├── Web chat (/v1/chat)
      └── Add verified feed (/v1/feeds)
 
@@ -105,24 +100,27 @@ DynamoDB (Single Table)
 └── Health History
 
 EventBridge Scheduler
-├── Fetch Feeds (hourly)
+├── Fetch Feeds (every 15 minutes)
+├── Discover Candidates (daily)
 ├── Resurrect Feeds (daily)
 └── Health Check (daily)
 ```
 
-Cognito Hosted UI provides Google sign-in. The browser exchanges an authorization code with PKCE; the API validates Cognito access tokens before issuing or rotating a user's single active MCP token. The MCP token is stored as a bcrypt hash and is returned only during issuance.
+Email-based token issuance is under development. Existing anonymous tokens are not accepted. Feed collection and rights-aware caching are described in [feed collection](docs/FEED-COLLECTION.md).
 
 ## MCP Tools
 
 | Tool | Purpose |
 |---|---|
 | `search_catalog` | Find feeds by topic/language |
+| `suggest_feeds` | Discover and validate new sources for a topic |
 | `discover_feeds` | Find RSS from URL |
 | `submit_feed` | Add feed to catalog |
 | `subscribe` / `unsubscribe` | Manage subscriptions |
 | `list_subscriptions` | View subscribed feeds |
 | `set_interests` / `get_interests` | Configure preferences |
 | `get_digest` | Get filtered articles |
+| `get_feed_articles` | Read cached titles and links for a feed |
 | `check_feed_health` | Check feed status |
 | `resurrect_feed` | Attempt feed revival |
 | `report_feed` | Report abuse |
@@ -133,7 +131,7 @@ Cognito Hosted UI provides Google sign-in. The browser exchanges an authorizatio
 - **Prompt Injection Detection**: Flags suspicious content
 - **Rate Limiting**: Per-IP and per-user quotas
 - **API Token Authentication**: Bearer token stored as a bcrypt hash, with one active token per account
-- **Token Issuance**: Cognito Google sign-in, IP and per-account rate limits, one-time display, rotation revokes the previous token
+- **Token Issuance**: Cognito email code sign-in, IP and per-account rate limits, one-time display, rotation revokes the previous token
 
 ## Differentiation
 

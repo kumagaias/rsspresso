@@ -1,6 +1,9 @@
 import { handleSearchCatalog } from './catalog.js';
-import { discoverFeeds } from '../lib/feed-discovery.js';
+import { discoverFeeds, type DiscoveredFeed } from '../lib/feed-discovery.js';
 import { createChatPlan } from '../lib/chat-ai.js';
+import { handlePublicAddFeed } from './discover.js';
+import { consumeRateLimit } from '../lib/rateLimit.js';
+import { chatMessage } from '../lib/chat-messages.js';
 
 const MAX_FEEDS = 6;
 
@@ -13,6 +16,7 @@ export interface ChatResponse {
     description: string;
     topics: string[];
     verified: boolean;
+    saved: boolean;
   }>;
   topics: string[];
 }
@@ -25,13 +29,7 @@ export async function handleChat(
   if (directUrl) {
     const feeds = await discoverAndVerify([directUrl], []);
     return {
-      response: feeds.length
-        ? language === 'ja'
-          ? 'RSS/Atom として確認できたフィードです。追加すると公開カタログに保存されます。'
-          : 'These feeds passed RSS/Atom validation. Add one to save it in the public catalog.'
-        : language === 'ja'
-          ? 'このサイトから有効な RSS/Atom フィードを確認できませんでした。別の URL を試してください。'
-          : 'I could not verify an RSS or Atom feed at that site. Try another URL.',
+      response: chatMessage(feeds.length ? 'directFound' : 'directMissing', language),
       action: 'discover',
       feeds,
       topics: [],
@@ -41,6 +39,7 @@ export async function handleChat(
   const plan = await createChatPlan(message, language);
   const topics = plan.topics;
   const feeds = new Map<string, ChatResponse['feeds'][number]>();
+  let foundOutsideCatalog = false;
 
   if (plan.intent === 'search') {
     const catalogResults = await Promise.allSettled(
@@ -56,7 +55,17 @@ export async function handleChat(
           description: String(feed.description || '').slice(0, 500),
           topics: Array.isArray(feed.topics) ? feed.topics.slice(0, 5) : topics,
           verified: true,
+          saved: true,
         });
+      }
+    }
+    if (feeds.size === 0 && topics.length) {
+      try {
+        const suggestions = await suggestTopicFeeds(topics[0], language);
+        foundOutsideCatalog = suggestions.length > 0;
+        for (const feed of suggestions) feeds.set(feed.url, feed);
+      } catch {
+        // A catalog search can still complete if discovery is unavailable.
       }
     }
   }
@@ -71,20 +80,21 @@ export async function handleChat(
 
   let response = plan.reply;
   if (plan.intent === 'search' && feeds.size === 0) {
-    response += language === 'ja'
-      ? '\n\n新しいフィードを探す場合は「新しいフィードを探して」と聞くか、サイト URL を送ってください。'
-      : '\n\nTo find new feeds, ask me to discover sources or send a website URL.';
+    response += `\n\n${chatMessage('searchMissing', language)}`;
+  } else if (plan.intent === 'search' && foundOutsideCatalog) {
+    response += `\n\n${chatMessage('searchFound', language)}`;
   } else if (plan.intent === 'discover' && feeds.size > 0) {
-    response += language === 'ja'
-      ? '\n\nRSS/Atom として確認できた候補です。追加すると公開カタログに保存されます。'
-      : '\n\nThese are the candidates that passed RSS/Atom validation. Add one to save it in the public catalog.';
+    response += `\n\n${chatMessage('discoverFound', language)}`;
   } else if (plan.intent === 'discover' && feeds.size === 0) {
-    response += language === 'ja'
-      ? '\n\n有効なフィードを確認できませんでした。サイト URL を指定してみてください。'
-      : '\n\nI could not verify a feed. Try providing a publisher website URL.';
+    response += `\n\n${chatMessage('discoverMissing', language)}`;
   }
 
   return { response, action: plan.intent, feeds: [...feeds.values()], topics };
+}
+
+export async function suggestTopicFeeds(topic: string, language: 'en' | 'ja'): Promise<ChatResponse['feeds']> {
+  const plan = await createChatPlan(`Discover new RSS feeds about this topic: ${topic}`, language);
+  return discoverAndVerify(plan.websiteUrls, [topic]);
 }
 
 async function discoverAndVerify(
@@ -92,23 +102,33 @@ async function discoverAndVerify(
   topics: string[]
 ): Promise<ChatResponse['feeds']> {
   const results = await Promise.allSettled(websiteUrls.slice(0, 4).map(url => discoverFeeds(url)));
-  const feeds = new Map<string, ChatResponse['feeds'][number]>();
-
+  const candidates = new Map<string, DiscoveredFeed>();
   for (const result of results) {
     if (result.status !== 'fulfilled') continue;
     for (const feed of result.value) {
-      if (!feed.valid || !feed.url || feeds.size >= MAX_FEEDS) continue;
-      feeds.set(feed.url, {
+      if (feed.valid && feed.url && candidates.size < MAX_FEEDS) candidates.set(feed.url, feed);
+    }
+  }
+  return Promise.all([...candidates.values()].map(async feed => {
+      let saved = false;
+      try {
+        const quota = await consumeRateLimit('auto_add_total', 'all', 500, 60 * 60 * 1000);
+        if (quota.allowed) {
+          await handlePublicAddFeed(feed.url, topics);
+          saved = true;
+        }
+      } catch {
+        // Report an unsaved candidate without claiming registration succeeded.
+      }
+      return {
         title: String(feed.title || 'Untitled Feed').slice(0, 200),
         url: feed.url,
         description: String(feed.description || '').slice(0, 500),
         topics,
         verified: true,
-      });
-    }
-  }
-
-  return [...feeds.values()];
+        saved,
+      };
+  }));
 }
 
 function extractUrl(message: string): string | null {

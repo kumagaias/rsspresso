@@ -1,5 +1,6 @@
 import { handleGetDigest } from './digest.js';
 import { getUserProfile, getUnreadItems, getFeedMetadata, putItem } from '../lib/dynamodb.js';
+import { ONS_RELEASE_FEED } from '../lib/cache-policy.js';
 
 jest.mock('../lib/dynamodb.js', () => ({
   getUserProfile: jest.fn(), getUnreadItems: jest.fn(), getFeedMetadata: jest.fn(), putItem: jest.fn(), updateItem: jest.fn(),
@@ -28,5 +29,19 @@ describe('digest read tracking', () => {
     ]);
     const result = await handleGetDigest('user');
     expect(result.articles).toHaveLength(1);
+  });
+
+  it('suppresses legacy summaries without a reviewed policy and attributes approved summaries', async () => {
+    (getUserProfile as jest.Mock).mockResolvedValue({ interests: [] });
+    (getUnreadItems as jest.Mock).mockResolvedValue([
+      { PK: 'FEED#other', SK: 'ITEM#1#a', title: 'Other', summary: 'Unreviewed', link: 'https://example.com/a', published: 1 },
+      { PK: 'FEED#ons', SK: 'ITEM#2#b', title: 'ONS', summary: 'Licensed summary', link: 'https://www.ons.gov.uk/a', published: 2 },
+    ]);
+    (getFeedMetadata as jest.Mock).mockImplementation(async id => id === 'ons'
+      ? { title: 'ONS', url: ONS_RELEASE_FEED, cacheSummaryAllowed: true, summaryPolicy: 'ons-ogl-v3' }
+      : { title: 'Other', url: 'https://example.com/feed' });
+    const result = await handleGetDigest('user');
+    expect(result.articles[0].summary).toBe('');
+    expect(result.articles[1]).toMatchObject({ summary: 'Licensed summary', rights: { id: 'ons-ogl-v3' } });
   });
 });

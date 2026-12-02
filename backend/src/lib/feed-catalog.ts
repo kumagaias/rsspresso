@@ -5,6 +5,7 @@ import { detectLanguage } from './feed-parser.js';
 import { normalizeURL } from './ssrf.js';
 import { TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { docClient, getItem } from './dynamodb.js';
+import { summaryPolicyForFeed } from './cache-policy.js';
 
 const TABLE_NAME = process.env.DYNAMODB_TABLE || 'rsspresso-prd';
 
@@ -67,6 +68,7 @@ export async function saveFeedToCatalog(
   const topics = normalizeTopics(requestedTopics);
   const description = String(feed.description || '').trim().slice(0, 500);
   const siteUrl = safeSiteUrl(feed.link) || normalizedUrl;
+  const summaryPolicy = summaryPolicyForFeed(normalizedUrl);
 
   const metadata = {
     PK: `FEED#${feedId}`,
@@ -87,6 +89,9 @@ export async function saveFeedToCatalog(
     lastItemAt: feed.items[0]?.published || now,
     failCount: 0,
     flags: [],
+    // Feed availability alone does not grant rights to republish article text.
+    cacheSummaryAllowed: Boolean(summaryPolicy),
+    ...(summaryPolicy ? { summaryPolicy: summaryPolicy.id } : {}),
   };
 
   const mapping = {

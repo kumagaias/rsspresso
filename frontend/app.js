@@ -12,7 +12,7 @@ document.getElementById('copy-kiro')?.addEventListener('click', async () => {
     await navigator.clipboard.writeText(config);
     const button = document.getElementById('copy-kiro');
     const originalText = button.textContent;
-    button.textContent = 'Copied';
+    button.textContent = RsspressoI18n.t('copied');
     setTimeout(() => {
       button.textContent = originalText;
     }, 2000);
@@ -22,13 +22,25 @@ document.getElementById('copy-kiro')?.addEventListener('click', async () => {
 });
 
 // Load catalog
-async function loadCatalog(filters = {}) {
+let catalogFilters = {};
+let catalogOffsets = [undefined];
+let catalogPage = 0;
+let catalogNext;
+let catalogRequest = 0;
+
+async function loadCatalog(filters = {}, offset) {
+  const request = ++catalogRequest;
   const container = document.getElementById('catalog-list');
-  container.innerHTML = '<div class="loading">Loading catalog...</div>';
+  container.innerHTML = `<div class="loading">${escapeHtml(RsspressoI18n.t('loadingCatalog'))}</div>`;
+  document.getElementById('catalog-prev').disabled = true;
+  document.getElementById('catalog-next').disabled = true;
 
   const params = new URLSearchParams();
   if (filters.topic) params.append('topic', filters.topic);
   if (filters.lang) params.append('lang', filters.lang);
+  params.append('status', filters.status || 'active');
+  params.append('limit', '12');
+  if (offset) params.append('offset', offset);
 
   try {
     const response = await fetch(`${API_BASE}/v1/catalog?${params}`);
@@ -38,10 +50,15 @@ async function loadCatalog(filters = {}) {
     }
 
     const data = await response.json();
+    if (request !== catalogRequest) return;
     const feeds = data.items || [];
+    catalogNext = data.nextOffset;
+    document.getElementById('catalog-prev').disabled = catalogPage === 0;
+    document.getElementById('catalog-next').disabled = !catalogNext;
+    document.getElementById('catalog-page').textContent = RsspressoI18n.t('page', { page: catalogPage + 1 });
 
     if (feeds.length === 0) {
-      container.innerHTML = '<div class="loading">No feeds found. Try different filters or contribute by using the submit_feed tool!</div>';
+      container.innerHTML = `<div class="loading">${escapeHtml(RsspressoI18n.t('noFeeds'))}</div>`;
       return;
     }
 
@@ -52,80 +69,56 @@ async function loadCatalog(filters = {}) {
         <h3>${escapeHtml(feed.title)}</h3>
         <p class="feed-description">${escapeHtml(feed.description || '')}</p>
         <div class="feed-meta">
-          <span><strong>Topics:</strong> ${escapeHtml(Array.isArray(feed.topics) ? feed.topics.join(', ') : '')}</span>
-          <span><strong>Language:</strong> ${escapeHtml(feed.lang || 'Unknown')}</span>
-          <span><strong>Status:</strong> <span class="status-badge">${escapeHtml(feed.status || 'unknown')}</span></span>
-          <span><strong>Subscribers:</strong> ${escapeHtml(feed.subscribers ?? 0)}</span>
+          <span><strong>${escapeHtml(RsspressoI18n.t('topics'))}:</strong> ${escapeHtml(Array.isArray(feed.topics) ? feed.topics.join(', ') : '')}</span>
+          <span><strong>${escapeHtml(RsspressoI18n.t('feedLanguage'))}:</strong> ${escapeHtml(feed.lang || '')}</span>
+          <span><strong>${escapeHtml(RsspressoI18n.t('status'))}:</strong> <span class="status-badge">${escapeHtml(RsspressoI18n.t(feed.status === 'active' ? 'active' : 'inactive'))}</span></span>
+          <span><strong>${escapeHtml(RsspressoI18n.t('subscribers'))}:</strong> ${escapeHtml(feed.subscribers ?? 0)}</span>
         </div>
-        <a href="${safeCatalogUrl(feed.url)}" target="_blank" rel="noopener noreferrer">View Feed</a>
+        <a href="${safeCatalogUrl(feed.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(RsspressoI18n.t('viewFeed'))}</a>
       </div>
     `
       )
       .join('');
   } catch (error) {
-    container.innerHTML = `<div class="loading">Error loading catalog: ${escapeHtml(error.message)}</div>`;
+    if (request !== catalogRequest) return;
+    container.innerHTML = `<div class="loading">${escapeHtml(RsspressoI18n.t('catalogError'))}</div>`;
+    document.getElementById('catalog-prev').disabled = catalogPage === 0;
   }
 }
 
-// Load graveyard
-async function loadGraveyard() {
-  const container = document.getElementById('graveyard-list');
-  container.innerHTML = '<div class="loading">Loading graveyard...</div>';
-
-  try {
-    const response = await fetch(`${API_BASE}/v1/graveyard`);
-    
-    if (!response.ok) {
-      throw new Error('Failed to load graveyard');
-    }
-
-    const data = await response.json();
-    const feeds = data.items || [];
-    const stats = data.stats || {};
-
-    // Update stats
-    document.getElementById('dead-count').textContent = stats.totalDead || 0;
-    document.getElementById('revived-count').textContent = stats.totalRevived || 0;
-    document.getElementById('resurrection-rate').textContent = `${stats.resurrectionRate || 0}%`;
-
-    if (feeds.length === 0) {
-      container.innerHTML = '<div class="loading">No dead feeds yet. The resurrection system is working!</div>';
-      return;
-    }
-
-    container.innerHTML = feeds
-      .map(
-        (feed) => `
-      <div class="feed-card dead">
-        <h3>${escapeHtml(feed.title)}</h3>
-        <div class="feed-meta">
-          <span><strong>Site:</strong> <a href="${safeCatalogUrl(feed.siteUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(feed.siteUrl || '')}</a></span>
-          <span><strong>Last Post:</strong> ${formatDate(feed.lastItemAt)}</span>
-          <span><strong>Tombstoned:</strong> ${formatDate(feed.tombstonedAt)}</span>
-        </div>
-      </div>
-    `
-      )
-      .join('');
-  } catch (error) {
-    container.innerHTML = `<div class="loading">Error loading graveyard: ${escapeHtml(error.message)}</div>`;
-  }
+function resetCatalog(filters) {
+  catalogFilters = filters;
+  catalogOffsets = [undefined];
+  catalogPage = 0;
+  catalogNext = undefined;
+  loadCatalog(catalogFilters);
 }
 
-// Filter handlers
-document.getElementById('topic-filter').addEventListener('change', (e) => {
-  loadCatalog({
-    topic: e.target.value,
-    lang: document.getElementById('lang-filter').value,
-  });
+document.getElementById('catalog-prev').addEventListener('click', () => {
+  if (catalogPage === 0) return;
+  catalogPage--;
+  loadCatalog(catalogFilters, catalogOffsets[catalogPage]);
+});
+document.getElementById('catalog-next').addEventListener('click', () => {
+  if (!catalogNext) return;
+  catalogOffsets = catalogOffsets.slice(0, catalogPage + 1);
+  catalogOffsets.push(catalogNext);
+  catalogPage++;
+  loadCatalog(catalogFilters, catalogNext);
 });
 
-document.getElementById('lang-filter').addEventListener('change', (e) => {
-  loadCatalog({
+// Reset paging whenever a filter changes.
+function updateCatalogFilters() {
+  resetCatalog({
     topic: document.getElementById('topic-filter').value,
-    lang: e.target.value,
+    lang: document.getElementById('lang-filter').value,
+    status: document.getElementById('status-filter').value,
   });
-});
+}
+for (const id of ['topic-filter', 'lang-filter', 'status-filter']) {
+  document.getElementById(id).addEventListener('change', updateCatalogFilters);
+}
+document.addEventListener('rsspresso:language', () => loadCatalog(catalogFilters, catalogOffsets[catalogPage]));
 
 // Utility functions
 function escapeHtml(unsafe) {
@@ -160,9 +153,7 @@ function formatDate(timestamp) {
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
-  // Load catalog and graveyard
   loadCatalog();
-  loadGraveyard();
 
   // Smooth scrolling for anchor links
   document.querySelectorAll('a[href^="#"]').forEach((anchor) => {

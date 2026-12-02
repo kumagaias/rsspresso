@@ -51,3 +51,4 @@ tfplan
 *.tmp
 .env.test
 lambda.zip
+backend/data/

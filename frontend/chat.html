@@ -7,8 +7,8 @@
   <meta name="description" content="Ask rsspresso to discover and verify RSS feeds.">
   <title>Feed discovery, rsspresso</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="chat-page.css">
+  <link rel="stylesheet" href="styles.css?v=20261203-2">
+  <link rel="stylesheet" href="chat-page.css?v=20261203-1">
 </head>
 <body class="chat-page">
   <header>
@@ -18,49 +18,50 @@
         <span>rsspresso</span>
       </a>
       <nav aria-label="Main navigation">
-        <a href="/">Home</a>
-        <a href="/#catalog">Catalog</a>
-        <a href="/#setup">Connect Kiro</a>
-        <a href="/account.html">My page</a>
+        <a href="/chat" aria-current="page" data-i18n="discover">Discover</a>
+        <a href="/#setup" data-i18n="mcp">MCP</a>
+        <a href="/#catalog" data-i18n="catalog">Catalog</a>
+      <label class="language-control"><span class="visually-hidden">Language</span><select data-language-select aria-label="Language"><option value="en">EN</option><option value="ja">日本語</option></select></label>
       </nav>
     </div>
   </header>
 
   <main class="chat-main container">
     <div class="chat-intro">
-      <h1>What do you want to read?</h1>
-      <p>Describe a topic or paste a publisher’s website. rsspresso checks real RSS and Atom feeds before offering them to the index.</p>
+      <h1 data-i18n="chatTitle">What do you want to read?</h1>
+      <p data-i18n="chatIntro">Describe a topic or paste a publisher’s website. rsspresso checks real RSS and Atom feeds before offering them to the index.</p>
     </div>
 
     <section class="chat-panel" aria-label="RSS feed assistant">
       <div class="chat-panel-header">
         <div>
-          <strong>rsspresso assistant</strong>
-          <span>Powered by Amazon Bedrock</span>
+          <strong data-i18n="assistant">rsspresso assistant</strong>
+          <span data-i18n="powered">Powered by Amazon Bedrock</span>
         </div>
-        <a href="/#catalog">Browse existing feeds</a>
+        <a href="/#catalog" data-i18n="browseExisting">Browse existing feeds</a>
       </div>
       <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions">
         <div class="chat-message assistant">
           <div class="chat-avatar" aria-hidden="true">R</div>
-          <div class="chat-message-text">Ask for new sources, or share a website URL and I’ll check it for feeds.</div>
+          <div class="chat-message-text" data-i18n="greeting">Ask for new sources, or share a website URL and I’ll check it for feeds.</div>
         </div>
       </div>
       <div class="chat-examples" aria-label="Example requests">
-        <button class="button-secondary" type="button" data-prompt="Find new Japanese climate research feeds">Japan climate</button>
-        <button class="button-secondary" type="button" data-prompt="Find new independent game development feeds">Indie game development</button>
-        <button class="button-secondary" type="button" data-prompt="Discover feeds from https://www.nasa.gov/">Check a website</button>
+        <button class="button-secondary" type="button" data-prompt="Find new Japanese climate research feeds" data-i18n-prompt="promptClimate" data-i18n="exampleClimate">Japan climate</button>
+        <button class="button-secondary" type="button" data-prompt="Find new independent game development feeds" data-i18n-prompt="promptGames" data-i18n="exampleGames">Indie game development</button>
+        <button class="button-secondary" type="button" data-prompt="Discover feeds from https://www.nasa.gov/" data-i18n-prompt="promptWebsite" data-i18n="exampleWebsite">Check a website</button>
       </div>
       <form class="chat-form" id="chat-form">
-        <label class="visually-hidden" for="chat-input">Describe a topic or website</label>
-        <input class="chat-input" id="chat-input" name="message" type="text" maxlength="1000" autocomplete="off" required placeholder="A topic, publisher, or website URL">
-        <button class="chat-send-btn button-secondary" id="send-btn" type="submit" aria-label="Send message">
+        <label class="visually-hidden" for="chat-input" data-i18n="describeTopic">Describe a topic or website</label>
+        <input class="chat-input" id="chat-input" name="message" type="text" maxlength="1000" autocomplete="off" required data-i18n-placeholder="chatPlaceholder" placeholder="A topic, publisher, or website URL">
+        <button class="chat-send-btn button-secondary" id="send-btn" type="submit" aria-label="Send message" data-i18n-aria="sendMessage">
           <span aria-hidden="true">↑</span>
         </button>
       </form>
-      <p class="chat-footnote">10 AI requests per hour. Feeds are saved only when you choose “Add to index.”</p>
+      <p class="chat-footnote" data-i18n="chatFootnote">10 AI requests per hour. Validated feeds are added to the index automatically.</p>
     </section>
   </main>
-  <script src="/chat-ui.js" defer></script>
+  <script src="/i18n.js?v=20261203-2" defer></script>
+  <script src="/chat-ui.js?v=20261203-1" defer></script>
 </body>
 </html>

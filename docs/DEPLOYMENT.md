@@ -1,6 +1,6 @@
 # Manual PRD Deployment
 
-Production deployment is manual. There is no GitHub Actions workflow yet. The API and scheduler use one Docker image stored in ECR; Terraform switches traffic to new ECR-backed Lambda functions while retaining the ZIP functions for rollback.
+The current production functions use ZIP packages. A GitHub Actions workflow exists for those functions, while the ECR migration below remains a manual, staged operation. The API and scheduler share one image; Terraform switches traffic to ECR-backed functions while retaining ZIP functions for rollback.
 
 ## Before You Start
 
@@ -49,6 +49,8 @@ make publish-lambda-image
 
 `make publish-lambda-image` requires `AWS_PROFILE`, verifies the AWS account, builds for `linux/amd64`, and pushes a unique timestamped `release-*` tag. It prints the immutable image digest. The ECR repository must already exist.
 
+Terraform retains the three most recently pushed images, regardless of tag. Do not publish multiple unused images while an older digest is active: the lifecycle policy can expire that digest and prevent Lambda from reactivating it. Keep the active digest among the newest three.
+
 `make deploy-prd` and `make deploy-scheduler` currently publish this same image; they do not run Terraform or update a Lambda directly.
 
 ## 4. Activate ECR-backed Lambdas
@@ -94,10 +96,10 @@ Set `lambda_image_tag = ""` (or remove it to use the default), then review the T
 
 ## GitHub Actions
 
-GitHub Actions is a future improvement, not part of the current deployment. Before moving deployment into CI, make Terraform state remotely available with a reviewed migration and use a narrowly scoped AWS identity. Keep PR checks to `terraform plan`; only a reviewed production branch should be able to apply infrastructure and publish production artifacts.
+GitHub Actions currently targets ZIP functions and stops if either target is image-based. Before automating the ECR migration or Terraform plans in CI, make Terraform state remotely available with a reviewed migration and use a narrowly scoped AWS identity. Until then PRs run Terraform validation, and production plans must be reviewed from the state-owning checkout.
 
-## Google Sign-In and API Token Setup
+## Email Sign-In and API Token Setup
 
-The Terraform stack creates a Cognito user pool and hosted domain. The Google identity provider and its OAuth secret are configured manually in Cognito; the Google secret is never stored in Terraform state. See [Google sign-in setup](COGNITO_GOOGLE_LOGIN.md) for the two-stage setup and callback URLs.
+The Terraform stack creates a Cognito Essentials user pool and managed domain for email one-time codes. SES must have a verified `kumagaias.com` sending identity. A default managed login style must be assigned to the app client after its initial creation. See [email sign-in setup](COGNITO_EMAIL_LOGIN.md).
 
 After activation, users sign in at `/account.html`. Each account can have one active MCP token. The API stores only hashes, returns the token once at issue/rotation, and invalidates the previous token during rotation. Tokens issued by the older anonymous endpoint stop working after this API is deployed; users must sign in and issue a new token.

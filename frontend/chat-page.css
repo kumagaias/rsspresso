@@ -44,7 +44,8 @@ button:active:not(:disabled) {
 
 .chat-panel {
   display: flex;
-  min-height: min(690px, calc(100vh - 260px));
+  padding: 0;
+  height: clamp(470px, 70vh, 690px);
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--color-border);
@@ -79,8 +80,7 @@ button:active:not(:disabled) {
 }
 
 .chat-panel .chat-messages {
-  min-height: 280px;
-  max-height: 52vh;
+  min-height: 0;
 }
 
 .chat-examples {
@@ -128,7 +128,8 @@ button:active:not(:disabled) {
   }
 
   .chat-panel {
-    min-height: calc(100vh - 230px);
+    height: min(690px, 80vh);
+    min-height: 420px;
     border-radius: 16px;
   }
 

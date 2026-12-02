@@ -1,6 +1,6 @@
 /* Hallmark · redesign: full · genre: modern-minimal · theme: Dose · dose: white · v2.0.0 */
 /* critique: replaced the oversized saturated hero with a calm reading desk and preserved discovery, catalog, MCP, and feed-health wiring. */
 @import url("tokens.css");
-@import url("layout.css");
-@import url("components.css");
-@import url("catalog.css");
+@import url("layout.css?v=20261203-1");
+@import url("components.css?v=20261203-2");
+@import url("catalog.css?v=20261203-1");

@@ -14,6 +14,8 @@ describe('API token authentication', () => {
       apiKeyId: (getItem as jest.Mock).mock.calls[0][0].replace('APIKEY#', ''),
     }));
     await expect(authenticate('current-token')).resolves.toBe('user');
+    expect(getItem).toHaveBeenCalledWith(expect.stringMatching(/^APIKEY#/), 'USER', true);
+    expect(getUserProfile).toHaveBeenCalledWith('user', true);
     (getUserProfile as jest.Mock).mockResolvedValue({ apiKeyId: 'replacement' });
     await expect(authenticate('old-token')).resolves.toBeNull();
   });

@@ -19,7 +19,7 @@
       </a>
       <nav aria-label="Main navigation">
         <a href="/">Home</a>
-        <a href="/chat.html">Discover</a>
+        <a href="/chat">Discover</a>
         <a href="/#catalog">Catalog</a>
       </nav>
     </div>
@@ -28,7 +28,7 @@
   <main class="account-main container">
     <div class="account-intro">
       <h1 data-i18n="title">Your rsspresso access</h1>
-      <p data-i18n="description">Sign in with Google to issue and manage your MCP API token.</p>
+      <p data-i18n="description">Sign in with an email code to issue and manage your MCP API token.</p>
     </div>
 
     <section class="account-panel">
@@ -36,8 +36,8 @@
 
       <div id="login-view" hidden>
         <h2 id="account-login-heading" data-i18n="signInHeading">Sign in to continue</h2>
-        <p data-i18n="signInDescription">Your account keeps token issuance tied to one Google identity.</p>
-        <button id="google-sign-in" class="button" type="button" data-i18n="signIn">Continue with Google</button>
+        <p data-i18n="signInDescription">We will email you a one-time sign-in code.</p>
+        <button id="email-sign-in" class="button" type="button" data-i18n="signIn">Continue with email</button>
       </div>
 
       <div id="authenticated-view" hidden>

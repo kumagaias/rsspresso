@@ -16,9 +16,9 @@ GitHub Actions を使った自動デプロイの設定手順です。
 
 | Name | Description | Example |
 |------|-------------|---------|
-| `AWS_ROLE_ARN` | AWS IAM Role ARN (OIDC) | `arn:aws:iam::843925270284:role/GitHubActionsRole` |
-| `AWS_ACCOUNT_ID` | AWS Account ID | `843925270284` |
 | `CLOUDFRONT_DISTRIBUTION_ID` | CloudFront Distribution ID | `E1CKI3CQJ4ZQBM` |
+
+The production workflow references the dedicated IAM role ARN directly; an ARN is not a secret. Its trust policy should restrict the GitHub subject to the `main` branch.
 
 ## AWS IAM Role 設定 (OIDC)
 
@@ -47,10 +47,8 @@ Trust Policy (`github-actions-trust-policy.json`):
       "Action": "sts:AssumeRoleWithWebIdentity",
       "Condition": {
         "StringEquals": {
-          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
-        },
-        "StringLike": {
-          "token.actions.githubusercontent.com:sub": "repo:kumagaias/rsspresso:*"
+        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+        "token.actions.githubusercontent.com:sub": "repo:kumagaias/rsspresso:ref:refs/heads/main"
         }
       }
     }
@@ -132,7 +130,7 @@ aws iam put-role-policy \
 ### `pr.yml` (Pull Request)
 
 1. **Test**: ユニットテスト、セキュリティ監査
-2. **Terraform Plan**: インフラ変更がある場合、terraform plan を実行し PR にコメント
+2. **Terraform Validation**: バックエンドを初期化せずに構文を検証。状態がローカルにあるため、PR上の plan はリモートstate移行後に有効化
 3. **Build Check**: ビルドが通るか確認
 
 ## 手動実行

@@ -1,13 +1,5 @@
-const browserLanguage = (navigator.language || 'en').toLowerCase().startsWith('ja') ? 'ja' : 'en';
-let activeChatLanguage = browserLanguage;
-
-document.documentElement.lang = activeChatLanguage;
-document.querySelectorAll('.hero-message.assistant .hero-message-text, .chat-message.assistant .chat-message-text')
-  .forEach((greeting) => {
-    greeting.textContent = activeChatLanguage === 'ja'
-      ? '探したいトピックかサイトのURLを送ってください。RSS/Atomフィードを確認します。'
-      : 'Ask for new sources, or share a website URL and I’ll check it for feeds.';
-  });
+let activeChatLanguage = RsspressoI18n.language;
+document.addEventListener('rsspresso:language', (event) => { activeChatLanguage = event.detail; });
 
 document.querySelectorAll('[data-prompt]').forEach((button) => {
   button.addEventListener('click', () => {
@@ -41,7 +33,6 @@ async function submitChat(event, chat) {
   if (!message || message.length > 1000) return;
 
   activeChatLanguage = inferMessageLanguage(message, activeChatLanguage);
-  document.documentElement.lang = activeChatLanguage;
   appendMessage(chat.messages, 'user', message);
   chat.input.value = '';
   chat.input.disabled = true;
@@ -56,13 +47,13 @@ async function submitChat(event, chat) {
       body: JSON.stringify({ message, language: activeChatLanguage }),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(userMessage('The request could not be completed.'));
+    if (!response.ok) throw new Error(RsspressoI18n.t('unavailable', {}, activeChatLanguage));
 
     typing.remove();
     appendMessage(chat.messages, 'assistant', data.response || '', data.feeds || []);
   } catch {
     typing.remove();
-    appendMessage(chat.messages, 'assistant', userMessage('The assistant is unavailable. Please try again.'));
+    appendMessage(chat.messages, 'assistant', RsspressoI18n.t('unavailable', {}, activeChatLanguage));
   } finally {
     chat.input.disabled = false;
     if (sendButton) sendButton.disabled = false;
@@ -80,7 +71,7 @@ function appendMessage(container, role, text, feeds = []) {
   const avatar = document.createElement('div');
   avatar.className = container.id === 'chat-messages' ? 'chat-avatar' : 'hero-message-avatar';
   avatar.setAttribute('aria-hidden', 'true');
-  avatar.textContent = role === 'user' ? (activeChatLanguage === 'ja' ? 'あなた' : 'You') : 'R';
+  avatar.textContent = role === 'user' ? RsspressoI18n.t('you', {}, activeChatLanguage) : 'R';
 
   const textBox = document.createElement('div');
   textBox.className = container.id === 'chat-messages' ? 'chat-message-text' : 'hero-message-text';
@@ -136,36 +127,11 @@ function createFeedCard(feed) {
     card.append(topics);
   }
 
-  const actions = document.createElement('div');
-  actions.className = 'feed-card-actions';
-  const save = document.createElement('button');
-  save.type = 'button';
-  save.className = 'feed-save-button';
-  save.textContent = activeChatLanguage === 'ja' ? 'カタログに追加' : 'Add to index';
-  save.addEventListener('click', () => saveFeed(save, url.href, feed.topics));
-  actions.append(save);
-  card.append(actions);
+  const status = document.createElement('p');
+  status.className = 'feed-description';
+  status.textContent = RsspressoI18n.t(feed.saved ? 'added' : 'addFailed', {}, activeChatLanguage);
+  card.append(status);
   return card;
-}
-
-async function saveFeed(button, url, topics) {
-  button.disabled = true;
-  button.textContent = activeChatLanguage === 'ja' ? '確認中…' : 'Checking…';
-  try {
-    const response = await fetch('/v1/feeds', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, topics: Array.isArray(topics) ? topics.slice(0, 5) : [] }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(userMessage('Could not add this feed.'));
-    button.textContent = data.existing
-      ? (activeChatLanguage === 'ja' ? '登録済み' : 'Already added')
-      : (activeChatLanguage === 'ja' ? '追加しました' : 'Added to index');
-  } catch {
-    button.disabled = false;
-    button.textContent = userMessage('Could not add this feed.');
-  }
 }
 
 function appendTyping(container) {
@@ -180,7 +146,7 @@ function appendTyping(container) {
 
   const bubble = document.createElement('div');
   bubble.className = container.id === 'chat-messages' ? 'chat-message-text typing' : 'hero-message-text typing';
-  bubble.textContent = activeChatLanguage === 'ja' ? 'フィードを確認しています…' : 'Checking feed sources…';
+  bubble.textContent = RsspressoI18n.t('checking', {}, activeChatLanguage);
   row.append(avatar, bubble);
   container.append(row);
   container.scrollTop = container.scrollHeight;
@@ -202,8 +168,4 @@ function inferMessageLanguage(message, fallback) {
   if (/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(withoutUrls)) return 'ja';
   if (/[A-Za-z]{2,}/.test(withoutUrls)) return 'en';
   return fallback;
-}
-
-function userMessage(english) {
-  return activeChatLanguage === 'ja' ? 'リクエストを完了できませんでした。時間をおいて再度お試しください。' : english;
 }

@@ -3,6 +3,7 @@
  */
 
 import { queryItems, getItem } from '../lib/dynamodb.js';
+import { getCatalogPage } from './catalog-pagination.js';
 
 /**
  * Calculate health score for feed
@@ -111,18 +112,9 @@ export async function handleCatalogAPI(query: {
   lang?: string;
   limit?: number;
   offset?: string;
+  status?: 'active' | 'inactive' | 'all';
 }) {
-  const result = await handleSearchCatalog(
-    query.topic,
-    query.lang,
-    query.limit || 100
-  );
-
-  return {
-    items: result.feeds,
-    total: result.total,
-    nextOffset: undefined, // Would implement pagination token
-  };
+  return getCatalogPage(query.topic, query.lang, query.limit || 100, query.offset, query.status);
 }
 
 /**

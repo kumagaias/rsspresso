@@ -1,23 +1,21 @@
 /**
  * Scheduler Lambda Function
- *
  * Handles periodic tasks:
  * - Fetch feeds (hourly)
  * - Health check (daily)
  * - Resurrect feeds (daily)
  */
-
 import type { Context, EventBridgeEvent } from 'aws-lambda';
 import { createHash } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, QueryCommand, UpdateCommand, DeleteCommand, GetCommand } from '@aws-sdk/lib-dynamodb';
 import { fetchFeed } from './lib/feed-discovery.js';
-
+import { collectScheduled } from './collect-scheduled.js';
+import { summaryPolicyForItem } from './lib/cache-policy.js';
 const dynamodb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const TABLE_NAME = process.env.DYNAMODB_TABLE || 'rsspresso-prd';
-
 interface SchedulerEvent {
-  taskName: 'fetch-feeds' | 'health-check' | 'resurrect-feeds';
+  taskName: 'fetch-feeds' | 'health-check' | 'resurrect-feeds' | 'collect-feeds';
 }
 
 /**
@@ -135,7 +133,7 @@ async function fetchFeeds(context: Context) {
               ExpressionAttributeValues: {
                 ':title': item.title || '',
                 ':link': item.link || '',
-                ':summary': item.summary || '',
+                ':summary': summaryPolicyForItem(feedMeta, item.link) ? item.summary || '' : '',
                 ':pubDate': itemTimestamp,
                 ':ttl': Math.floor((Date.now() + 60 * 24 * 60 * 60 * 1000) / 1000), // 60 days TTL
                 ':createdAt': Date.now(),
@@ -481,6 +479,8 @@ export async function handler(event: EventBridgeEvent<string, SchedulerEvent>, c
 
   try {
     switch (taskName) {
+      case 'collect-feeds':
+        return await collectScheduled(context);
       case 'fetch-feeds':
         return await fetchFeeds(context);
 
