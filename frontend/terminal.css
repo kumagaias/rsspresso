@@ -43,3 +43,57 @@
 
 .terminal-copy:hover { background: #3b3832; }
 .terminal-copy:focus-visible { outline: 2px solid #a4e4c8; outline-offset: -3px; }
+
+.config-code-block {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: #24221f;
+  color: #f7f3e9;
+}
+
+.config-code-block pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 3.5rem 1rem 1rem;
+  overflow-x: auto;
+  white-space: pre;
+  background: transparent;
+  color: inherit;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.config-code-block .config-code-copy {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  min-height: 36px;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #625f59;
+  border-radius: 0.35rem;
+  background: #302e2a;
+  color: #f7f3e9;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.config-code-copy::before {
+  content: "";
+  width: 0.7rem;
+  height: 0.8rem;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  box-shadow: -3px -3px 0 -1px #302e2a, -3px -3px 0 0 currentColor;
+}
+
+.config-code-block .config-code-copy:hover:not(:disabled) {
+  background: #48443d;
+  border-color: #a8a399;
+  color: #fff;
+  transform: none;
+}
+.config-code-copy:focus-visible,
+.config-code-block pre:focus-visible { outline: 2px solid #a4e4c8; outline-offset: -3px; }

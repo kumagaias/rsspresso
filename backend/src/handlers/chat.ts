@@ -49,6 +49,10 @@ export async function handleChat(
           articles = await findChatArticles(feeds, [alternative], 10, today);
           topics = [alternative];
         }
+        if (!articles.length && plan.websiteUrls.length) {
+          const discovered = await discoverAndVerify(plan.websiteUrls, topics);
+          articles = await findChatArticles(discovered, [articleTopic, ...plan.topics], 10, today);
+        }
       } catch {
         // Keep the deterministic result when the model is unavailable.
       }

@@ -70,6 +70,17 @@ describe('chat discovery', () => {
     expect(handleSearchCatalog).toHaveBeenLastCalledWith('SRE', undefined, 12);
   });
 
+  it('discovers, validates and saves suggested sources when article search is empty', async () => {
+    (handleSearchCatalog as jest.Mock).mockResolvedValue({ feeds: [] });
+    (findChatArticles as jest.Mock).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ title: 'Design', url: 'https://example.com/post', source: 'Design', published: 1 }]);
+    (createChatPlan as jest.Mock).mockResolvedValue({ intent: 'articles', topics: ['design'], websiteUrls: ['https://example.com/'], reply: '' });
+    (discoverFeeds as jest.Mock).mockResolvedValue([{ valid: true, url: 'https://example.com/feed', title: 'Design' }, { valid: false, url: 'https://example.com/bad' }]);
+    const result = await handleChat('デザイナー向け記事を', 'ja');
+    expect(handlePublicAddFeed).toHaveBeenCalledWith('https://example.com/feed', ['design']);
+    expect(handlePublicAddFeed).toHaveBeenCalledTimes(1);
+    expect(result.articles).toHaveLength(1);
+  });
+
   it('looks for verified sources when a topic is absent from the catalog', async () => {
     (createChatPlan as jest.Mock)
       .mockResolvedValueOnce({ intent: 'search', reply: 'Searching.', topics: ['SRE'], websiteUrls: [] })

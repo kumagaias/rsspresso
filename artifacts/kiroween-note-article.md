@@ -8,7 +8,11 @@ RSSは、読みたい情報源を自分で選んで追えるところが便利�
 
 RSSPressoは、KiroなどのAIクライアントから接続できるリモートMCPサーバーと、フィードを探すためのWebカタログです。RSS/Atomフィードの検証、共有カタログの検索、購読管理、記事の取得、フィードの状態確認を行えます。
 
-![RSSPressoのトップページ](kiroween-note-screenshot.png)
+![RSSPressoのフィード検索画面](kiroween-note-screenshot-final.png)
+
+![RSSPressoへのMCPリクエスト例（デモ）](devpost-demo/mcp-cli-demo.gif)
+
+※CLIアニメーションは動作イメージです。認証付き検索結果は表示していません。
 
 フィードが壊れたときは、元URLの再試行、サイトのトップページからの再発見、よく使われるフィードパスの確認、`www` の有無の切り替え、HTTP/HTTPSの切り替えを試します。必ず直せるわけではありません。見つからなかった場合も、その結果を返します。
 

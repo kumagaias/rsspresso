@@ -52,22 +52,22 @@ def frame_svg(command: str, lines: list[tuple[str, str]], cursor: bool) -> str:
 
 def stages() -> list[tuple[float, str, list[tuple[str, str]], bool]]:
     partials = [COMMAND[:length] for length in (6, 12, 18, 24, 30, 36, 42, len(COMMAND))]
-    frames = [(0.20, value, [], True) for value in partials[:-1]]
-    frames.append((0.55, COMMAND, [], True))
+    frames = [(0.28, value, [], True) for value in partials[:-1]]
+    frames.append((0.60, COMMAND, [], True))
     frames.extend([
-        (1.15, COMMAND, [("token source: RSSPRESSO_API_TOKEN  (value hidden)", YELLOW)], True),
-        (0.95, COMMAND, [("token source: RSSPRESSO_API_TOKEN  (value hidden)", YELLOW),
+        (1.40, COMMAND, [("token source: RSSPRESSO_API_TOKEN  (value hidden)", YELLOW)], True),
+        (1.20, COMMAND, [("token source: RSSPRESSO_API_TOKEN  (value hidden)", YELLOW),
                          ("connecting to https://api.rsspresso.kumagaias.com/mcp ...", WHITE)], True),
-        (1.25, COMMAND, [("token source: RSSPRESSO_API_TOKEN  (value hidden)", YELLOW),
+        (1.60, COMMAND, [("token source: RSSPRESSO_API_TOKEN  (value hidden)", YELLOW),
                          ("MCP initialize  ✓", GREEN)], True),
-        (1.25, COMMAND, [("MCP initialize  ✓", GREEN),
+        (1.60, COMMAND, [("MCP initialize  ✓", GREEN),
                          ("server: rsspresso  1.0.0", WHITE),
                          ("protocol: 2024-11-05", WHITE)], True),
-        (1.45, COMMAND, [("MCP initialize  ✓", GREEN),
+        (2.0, COMMAND, [("MCP initialize  ✓", GREEN),
                          ("server: rsspresso  1.0.0  ·  protocol: 2024-11-05", WHITE),
                          ("read-only tool request", PURPLE),
                          ("search_catalog(topic=\"news\", lang=\"en\", limit=3)", WHITE)], True),
-        (2.0, COMMAND, [("MCP initialize  ✓", GREEN),
+        (3.0, COMMAND, [("MCP initialize  ✓", GREEN),
                         ("server: rsspresso  1.0.0  ·  protocol: 2024-11-05", WHITE),
                         ("read-only tool request", PURPLE),
                         ("search_catalog(topic=\"news\", lang=\"en\", limit=3)", WHITE),
