@@ -67,6 +67,9 @@ export async function handleChat(
   }
 
   const plan = await createChatPlan(message, language);
+  if (/\b(?:rss|atom|feeds?)\b/i.test(message) && !isArticleRequest(message) && plan.topics.length) {
+    plan.intent = 'search';
+  }
   const topics = plan.topics;
   if (plan.intent === 'articles') {
     const candidates = await discoverAndVerify(plan.websiteUrls, topics);

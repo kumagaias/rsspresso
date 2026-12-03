@@ -83,4 +83,12 @@ describe('chat discovery', () => {
     expect(result.feeds.map(feed => feed.url)).toEqual(['https://example.com/feed']);
     expect(result.response).toContain('newly discovered');
   });
+
+  it('treats an RSS request as a feed search even if the model selects articles', async () => {
+    (createChatPlan as jest.Mock).mockResolvedValue({ intent: 'articles', reply: 'Searching.', topics: ['SRE'], websiteUrls: [] });
+    (handleSearchCatalog as jest.Mock).mockResolvedValue({ feeds: [{ title: 'SRE Weekly', url: 'https://example.com/feed', topics: ['SRE'] }] });
+    const result = await handleChat('sre rss', 'en');
+    expect(result.action).toBe('search');
+    expect(result.feeds).toHaveLength(1);
+  });
 });

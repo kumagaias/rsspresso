@@ -172,6 +172,12 @@ button:active:not(:disabled),
   color: var(--color-ink);
 }
 
+.hero-message:not(.user) .hero-message-avatar,
+.chat-message:not(.user) .chat-avatar {
+  background: var(--color-surface, #faf9f1) url('/favicon.svg') center / 24px 24px no-repeat;
+  font-size: 0;
+}
+
 .hero-message-text,
 .chat-message-text {
   max-width: min(88%, 600px);

@@ -98,8 +98,8 @@ nav a:hover {
 }
 
 .hero-right .hero-chat-messages {
-  background: rgba(229, 240, 229, 0.55);
-  backdrop-filter: blur(3px);
+  background: rgba(229, 240, 229, 0.38);
+  backdrop-filter: blur(2px);
 }
 
 .hero-right .hero-chat-input,
