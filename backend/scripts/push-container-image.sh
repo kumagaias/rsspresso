@@ -21,11 +21,22 @@ aws --profile "$AWS_PROFILE" --region "$AWS_REGION" ecr describe-repositories \
 REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 REPOSITORY_URI="${REGISTRY}/${REPOSITORY_NAME}"
 
-# A push adds a new image to a repository retaining only the newest three.
-# Refuse if either live Lambda would fall outside that retention window.
+# Refuse a push if either live Lambda would fall outside the retention window.
+# Fail closed if the lifecycle policy differs from the simple count-based rule.
+RETENTION_COUNT="$(aws --profile "$AWS_PROFILE" --region "$AWS_REGION" ecr get-lifecycle-policy \
+  --repository-name "$REPOSITORY_NAME" --query lifecyclePolicyText --output text | python3 -c '
+import json, sys
+rules = json.load(sys.stdin)["rules"]
+assert len(rules) == 1
+selection = rules[0]["selection"]
+assert selection["tagStatus"] == "any" and selection["countType"] == "imageCountMoreThan"
+assert rules[0]["action"]["type"] == "expire" and int(selection["countNumber"]) >= 3
+print(int(selection["countNumber"]))
+')"
 RECENT_DIGESTS="$(aws --profile "$AWS_PROFILE" --region "$AWS_REGION" ecr describe-images \
   --repository-name "$REPOSITORY_NAME" \
-  --query 'reverse(sort_by(imageDetails,&imagePushedAt))[:2].imageDigest' --output text)"
+  --query 'reverse(sort_by(imageDetails,&imagePushedAt))[*].imageDigest' --output text \
+  | tr '\t' '\n' | head -n "$((RETENTION_COUNT - 1))")"
 for FUNCTION_NAME in rsspresso-api-ecr-prd rsspresso-scheduler-ecr-prd; do
   ACTIVE_URI="$(aws --profile "$AWS_PROFILE" --region "$AWS_REGION" lambda get-function \
     --function-name "$FUNCTION_NAME" --query 'Code.ResolvedImageUri' --output text)"
@@ -33,26 +44,26 @@ for FUNCTION_NAME in rsspresso-api-ecr-prd rsspresso-scheduler-ecr-prd; do
     "$REPOSITORY_URI"@sha256:*) ACTIVE_DIGEST="${ACTIVE_URI##*@}" ;;
     *) printf 'Refusing to publish: unexpected active image for %s.\n' "$FUNCTION_NAME" >&2; exit 1 ;;
   esac
-  if ! printf '%s\n' "$RECENT_DIGESTS" | tr '\t' '\n' | rg -Fxq "$ACTIVE_DIGEST"; then
-    printf 'Refusing to publish: %s image would leave the three-image retention window.\n' "$FUNCTION_NAME" >&2
+  if ! printf '%s\n' "$RECENT_DIGESTS" | rg -Fxq "$ACTIVE_DIGEST"; then
+    printf 'Refusing to publish: %s image would leave the %s-image retention window.\n' "$FUNCTION_NAME" "$RETENTION_COUNT" >&2
     exit 1
   fi
 done
 
 DOCKER_HOST="${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}"
 export DOCKER_HOST
-DOCKER_CONFIG="$(mktemp -d "${TMPDIR:-/tmp}/rsspresso-docker.XXXXXX")"
-export DOCKER_CONFIG
-trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+TASK_DOCKER_CONFIG="$(mktemp -d "${TMPDIR:-/tmp}/rsspresso-docker.XXXXXX")"
+trap 'rm -rf "$TASK_DOCKER_CONFIG"' EXIT
 
 aws --profile "$AWS_PROFILE" --region "$AWS_REGION" ecr get-login-password \
-  | docker login --username AWS --password-stdin "$REGISTRY"
+  | docker --config "$TASK_DOCKER_CONFIG" login --username AWS --password-stdin "$REGISTRY"
 
 docker build --pull --platform linux/amd64 \
   --file "$ROOT_DIR/backend/Dockerfile" \
   --tag "${REPOSITORY_URI}:${IMAGE_TAG}" \
   "$ROOT_DIR/backend"
-docker push "${REPOSITORY_URI}:${IMAGE_TAG}"
+trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --quiet "${REPOSITORY_URI}:${IMAGE_TAG}"
+docker --config "$TASK_DOCKER_CONFIG" push "${REPOSITORY_URI}:${IMAGE_TAG}"
 
 IMAGE_DIGEST="$(aws --profile "$AWS_PROFILE" --region "$AWS_REGION" ecr describe-images \
   --repository-name "$REPOSITORY_NAME" \

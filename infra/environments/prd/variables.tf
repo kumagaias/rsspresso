@@ -41,3 +41,19 @@ variable "magic_login_enabled" {
   type        = bool
   default     = false
 }
+
+variable "magic_login_triggers_enabled" {
+  description = "Attach custom auth triggers for direct staging checks before exposing the feature."
+  type        = bool
+  default     = false
+}
+
+variable "lambda_image_retention_count" {
+  description = "Number of recent Lambda images retained, temporarily adjustable for safe rollout."
+  type        = number
+  default     = 3
+  validation {
+    condition     = var.lambda_image_retention_count >= 3 && floor(var.lambda_image_retention_count) == var.lambda_image_retention_count
+    error_message = "Retain at least three Lambda images."
+  }
+}

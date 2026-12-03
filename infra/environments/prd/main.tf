@@ -110,11 +110,11 @@ resource "aws_ecr_lifecycle_policy" "lambda" {
     rules = [
       {
         rulePriority = 1
-        description  = "Keep the three most recently pushed images"
+        description  = "Keep the most recently pushed Lambda images"
         selection = {
           tagStatus   = "any"
           countType   = "imageCountMoreThan"
-          countNumber = 3
+          countNumber = var.lambda_image_retention_count
         }
         action = { type = "expire" }
       }

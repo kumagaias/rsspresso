@@ -18,7 +18,7 @@ resource "aws_cognito_user_pool" "rsspresso" {
   }
 
   dynamic "lambda_config" {
-    for_each = var.magic_login_enabled ? [1] : []
+    for_each = var.magic_login_enabled || var.magic_login_triggers_enabled ? [1] : []
     content {
       define_auth_challenge          = aws_lambda_function.login_challenge[0].arn
       create_auth_challenge          = aws_lambda_function.login_challenge[0].arn
@@ -28,7 +28,7 @@ resource "aws_cognito_user_pool" "rsspresso" {
 
   lifecycle {
     precondition {
-      condition     = !var.magic_login_enabled || (var.magic_login_resources_enabled && var.cognito_login_enabled && var.lambda_image_tag != "")
+      condition     = !(var.magic_login_enabled || var.magic_login_triggers_enabled) || (var.magic_login_resources_enabled && var.cognito_login_enabled && var.lambda_image_tag != "")
       error_message = "Prepare the custom login Lambda and enable Cognito before enabling magic login."
     }
   }
