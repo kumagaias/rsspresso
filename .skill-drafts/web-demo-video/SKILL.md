@@ -45,7 +45,8 @@ Create a concise, truthful video that shows the actual website in use. Aim for t
 
   ```sh
   python3 scripts/assemble_video.py \
-    --capture /path/to/capture.mp4 \
+    --capture /path/to/capture-1.webm /path/to/capture-2.webm \
+    --capture-seconds 45 110 \
     --intro /tmp/demo-cards/intro.png \
     --outro /tmp/demo-cards/outro.png \
     --voiceover /path/to/narration.aiff \
@@ -53,7 +54,8 @@ Create a concise, truthful video that shows the actual website in use. Aim for t
     --limit-seconds 175
   ```
 
-  Browser-produced WebM files may omit container duration metadata. The assembler reads the final video packet timestamp and duration, then falls back to counted frames if needed.
+  Pass multiple capture paths in playback order; the assembler combines them with the cards and narration in one render. Optionally pass one `--capture-seconds` cap per recording to select only the useful portion of longer captures. Browser-produced WebM files may omit container duration metadata. The assembler reads the final video packet timestamp and duration, then falls back to counted frames if needed.
+  It defaults to the `veryfast` H.264 preset for responsive local rendering; pass `--preset fast` or `--preset medium` for a slower quality/speed tradeoff. Use `--pad-color 0xF9F6ED` to match a light page background around a wide browser capture.
 
 - Review the completed video from beginning to end when practical. At minimum, inspect the opening, closing, representative interaction points, total duration, and audio. Check that the UI is legible, narration matches the visible action, and no private information or misleading claims appear. Fix issues and reassemble before presenting the result.
 - If the available tools cannot capture or inspect video, state that clearly and do not claim the result was reviewed. Report the file path and measured runtime.

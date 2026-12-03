@@ -94,7 +94,13 @@ def probe_duration(path: Path, ffprobe: str) -> float:
     raise ValueError(f"could not read a positive duration from {path}")
 
 
-def video_filter(width: int, height: int, fps: int, duration: float | None = None) -> str:
+def video_filter(
+    width: int,
+    height: int,
+    fps: int,
+    duration: float | None = None,
+    pad_color: str = "black",
+) -> str:
     filters = []
     if duration is not None:
         filters.append(f"trim=duration={duration:.3f}")
@@ -102,7 +108,7 @@ def video_filter(width: int, height: int, fps: int, duration: float | None = Non
         [
             "setpts=PTS-STARTPTS",
             f"scale={width}:{height}:force_original_aspect_ratio=decrease",
-            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black",
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color={pad_color}",
             "setsar=1",
             f"fps={fps}",
             "format=yuv420p",
@@ -113,7 +119,19 @@ def video_filter(width: int, height: int, fps: int, duration: float | None = Non
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--capture", required=True, type=Path)
+    parser.add_argument(
+        "--capture",
+        required=True,
+        nargs="+",
+        type=Path,
+        help="One or more browser recordings, in playback order",
+    )
+    parser.add_argument(
+        "--capture-seconds",
+        nargs="+",
+        type=float,
+        help="Optional per-recording duration caps, one value for each capture",
+    )
     parser.add_argument("--intro", required=True, type=Path)
     parser.add_argument("--outro", required=True, type=Path)
     parser.add_argument("--voiceover", required=True, type=Path, help="Local TTS audio file")
@@ -124,12 +142,19 @@ def main() -> int:
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)
     parser.add_argument("--fps", type=int, default=30)
+    parser.add_argument("--pad-color", default="black", help="Background color around the captured page")
+    parser.add_argument(
+        "--preset",
+        choices=("ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"),
+        default="veryfast",
+        help="H.264 encoding speed/quality tradeoff (default: veryfast)",
+    )
     args = parser.parse_args()
 
     ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
     if not ffmpeg or not ffprobe:
         parser.error("ffmpeg and ffprobe must already be installed and available on PATH")
-    inputs = [args.capture, args.intro, args.outro, args.voiceover]
+    inputs = [*args.capture, args.intro, args.outro, args.voiceover]
     missing = [str(path) for path in inputs if not path.is_file()]
     if missing:
         parser.error("input file(s) not found: " + ", ".join(missing))
@@ -145,11 +170,22 @@ def main() -> int:
         parser.error("the duration limit must leave time for the website capture")
 
     try:
-        capture_duration = probe_duration(args.capture, ffprobe)
+        actual_durations = [probe_duration(path, ffprobe) for path in args.capture]
         voice_duration = probe_duration(args.voiceover, ffprobe)
     except (subprocess.CalledProcessError, KeyError, ValueError, json.JSONDecodeError) as error:
         parser.error(f"could not inspect an input file: {error}")
 
+    if args.capture_seconds is not None:
+        if len(args.capture_seconds) != len(args.capture):
+            parser.error("--capture-seconds must provide one value for every --capture file")
+        if any(duration <= 0 for duration in args.capture_seconds):
+            parser.error("capture duration caps must be positive")
+        capture_durations = [
+            min(actual, requested) for actual, requested in zip(actual_durations, args.capture_seconds)
+        ]
+    else:
+        capture_durations = actual_durations
+    capture_duration = sum(capture_durations)
     available_capture = args.limit_seconds - args.intro_seconds - args.outro_seconds
     main_duration = min(capture_duration, available_capture)
     total_duration = args.intro_seconds + main_duration + args.outro_seconds
@@ -164,13 +200,33 @@ def main() -> int:
             file=sys.stderr,
         )
 
-    filter_graph = (
-        f"[0:v]{video_filter(args.width, args.height, args.fps)}[intro];"
-        f"[1:v]{video_filter(args.width, args.height, args.fps, main_duration)}[screen];"
-        f"[2:v]{video_filter(args.width, args.height, args.fps)}[outro];"
-        "[intro][screen][outro]concat=n=3:v=1:a=0[video];"
-        f"[3:a]aresample=48000,apad,atrim=duration={total_duration:.3f}[audio]"
+    remaining = main_duration
+    segment_durations = []
+    for duration in capture_durations:
+        if remaining <= 0:
+            break
+        segment_duration = min(duration, remaining)
+        segment_durations.append(segment_duration)
+        remaining -= segment_duration
+
+    filters = [f"[0:v]{video_filter(args.width, args.height, args.fps, pad_color=args.pad_color)}[intro]"]
+    screen_labels = []
+    for index, duration in enumerate(segment_durations):
+        label = f"screen{index}"
+        filters.append(
+            f"[{index + 1}:v]{video_filter(args.width, args.height, args.fps, duration, args.pad_color)}[{label}]"
+        )
+        screen_labels.append(f"[{label}]")
+    outro_index = len(args.capture) + 1
+    audio_index = outro_index + 1
+    filters.extend(
+        [
+            f"[{outro_index}:v]{video_filter(args.width, args.height, args.fps, pad_color=args.pad_color)}[outro]",
+            f"[intro]{''.join(screen_labels)}[outro]concat=n={len(screen_labels) + 2}:v=1:a=0[video]",
+            f"[{audio_index}:a]aresample=48000,apad,atrim=duration={total_duration:.3f}[audio]",
+        ]
     )
+    filter_graph = ";".join(filters)
     command = [
         ffmpeg,
         "-hide_banner",
@@ -184,8 +240,7 @@ def main() -> int:
         f"{args.intro_seconds:.3f}",
         "-i",
         str(args.intro),
-        "-i",
-        str(args.capture),
+        *[item for capture in args.capture for item in ("-i", str(capture))],
         "-loop",
         "1",
         "-framerate",
@@ -205,7 +260,7 @@ def main() -> int:
         "-c:v",
         "libx264",
         "-preset",
-        "medium",
+        args.preset,
         "-crf",
         "20",
         "-pix_fmt",

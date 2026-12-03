@@ -7,7 +7,7 @@ resource "aws_scheduler_schedule" "collect_feeds" {
     mode = "OFF"
   }
 
-  schedule_expression = "rate(1 day)"
+  schedule_expression = "rate(1 hour)"
 
   target {
     arn      = local.scheduler_arn

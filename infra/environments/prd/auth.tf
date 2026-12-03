@@ -59,6 +59,7 @@ resource "aws_cloudformation_stack" "cognito_client" {
           ExplicitAuthFlows          = ["ALLOW_USER_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
           PreventUserExistenceErrors = "ENABLED"
           EnableTokenRevocation      = true
+          AuthSessionValidity        = 15
           AccessTokenValidity        = 1
           IdTokenValidity            = 1
           RefreshTokenValidity       = 30
