@@ -23,7 +23,7 @@ import { publicCognitoConfig, requireCognitoUser } from './lib/cognito.js';
 import { ApiKeyRotationConflictError, getUserProfile } from './lib/dynamodb.js';
 import { emailRateIdentity, InvalidEmailCodeError, normalizeEmail, sendVerificationCode, verifyEmailAndIssue } from './lib/email-token.js';
 import { decryptUserToken } from './lib/token-vault.js';
-import { tokenEncryptionKey, canonicalCognitoEmail, signUpWithEmail, confirmEmailSignUp, resendEmailSignUp, startEmailSignIn, verifyEmailSignIn } from './lib/cognito-broker.js';
+import { tokenEncryptionKey, canonicalCognitoEmail, signUpWithEmail, confirmEmailSignUp, resendEmailSignUp, startEmailSignIn, verifyEmailSignIn, startCustomEmailSignIn, completeCustomEmailSignIn } from './lib/cognito-broker.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -54,7 +54,36 @@ export async function handler(
       return jsonResponse(event, 200, {
         ...publicCognitoConfig(),
         emailTokenEnabled: process.env.EMAIL_TOKEN_ENABLED === 'true',
+        magicLoginEnabled: process.env.MAGIC_LOGIN_ENABLED === 'true' && process.env.COGNITO_BROKER_ENABLED === 'true',
       }, { 'Cache-Control': 'no-store' });
+    }
+
+    if (path === '/v1/auth/magic' && method === 'POST') {
+      if (process.env.MAGIC_LOGIN_ENABLED !== 'true' || process.env.COGNITO_BROKER_ENABLED !== 'true') throw new HttpError('Not found', 404);
+      const body = parseJsonBody(event, 4096);
+      const action = requiredString(body.action, 16);
+      if (action === 'begin') {
+        assertAllowedKeys(body, ['action', 'email']);
+        const normalized = normalizeEmail(body.email);
+        if (!normalized) throw new HttpError('Invalid request', 400);
+        const email = canonicalCognitoEmail(normalized);
+        await applyRateLimit(event, 'magic_begin_ip', 10);
+        await applyScopedRateLimit('magic_begin_total', 'all', 100);
+        await applyScopedRateLimit('magic_begin_email', emailRateIdentity(email), 3);
+        return jsonResponse(event, 200, { challengeId: await startCustomEmailSignIn(email) }, { 'Cache-Control': 'no-store' });
+      }
+      if (action === 'verify') {
+        assertAllowedKeys(body, ['action', 'challengeId', 'kind', 'proof']);
+        const id = requiredString(body.challengeId, 36);
+        const kind = requiredString(body.kind, 4);
+        const proof = requiredString(body.proof, 43);
+        if (!/^[0-9a-f-]{36}$/i.test(id) || (kind !== 'code' && kind !== 'link') || (kind === 'code' ? !/^\d{8}$/.test(proof) : !/^[A-Za-z0-9_-]{43}$/.test(proof))) throw new HttpError('Invalid request', 400);
+        await applyRateLimit(event, 'magic_verify_ip', 20);
+        await applyScopedRateLimit('magic_verify_total', 'all', 300);
+        await applyScopedRateLimit('magic_verify_challenge', id, 10);
+        return jsonResponse(event, 200, await completeCustomEmailSignIn(id, kind, proof), { 'Cache-Control': 'no-store' });
+      }
+      throw new HttpError('Invalid request', 400);
     }
 
     if (path === '/v1/auth/email' && method === 'POST') {

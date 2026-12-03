@@ -8,6 +8,7 @@
   <title>My page, rsspresso</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="/terminal.css?v=20261203-15">
   <link rel="stylesheet" href="account.css?v=20261203-6">
 </head>
 <body class="account-page">
@@ -81,6 +82,14 @@
             <button id="copy-account-config" class="button-small button-secondary" type="button" data-i18n="accountCopyConfig">Copy Kiro config</button>
             <p data-i18n="accountOtherClients">Codex uses ~/.codex/config.toml. Claude Code project settings use .mcp.json in the project root. See the examples in the MCP section for each client.</p>
             <a href="/#setup" data-i18n="accountOtherClientsLink">View Codex and Claude Code instructions</a>
+            <h4 data-i18n="cliSetupTitle">Add from the CLI</h4>
+            <p data-i18n="cliTokenHint">Set RSSPRESSO_API_TOKEN in the environment where the client runs. Keep your token out of shell history and shared project files.</p>
+            <p data-i18n="cliKiroHint">Kiro: save the Kiro configuration above as a private file, then import it:</p>
+            <div class="terminal-command"><span aria-hidden="true" class="terminal-prompt">$</span><pre><code>kiro-cli mcp import --file /path/to/rsspresso-mcp.json global</code></pre><button type="button" class="terminal-copy" data-i18n="cliCopy">Copy</button></div>
+            <p>Codex:</p>
+            <div class="terminal-command"><span aria-hidden="true" class="terminal-prompt">$</span><pre><code>codex mcp add rsspresso --url https://api.rsspresso.kumagaias.com/mcp --bearer-token-env-var RSSPRESSO_API_TOKEN</code></pre><button type="button" class="terminal-copy" data-i18n="cliCopy">Copy</button></div>
+            <p data-i18n="cliClaudeHint">Claude Code: the command stores the expanded token in your user configuration.</p>
+            <div class="terminal-command"><span aria-hidden="true" class="terminal-prompt">$</span><pre><code>claude mcp add --transport http --scope user rsspresso https://api.rsspresso.kumagaias.com/mcp --header "Authorization: Bearer $RSSPRESSO_API_TOKEN"</code></pre><button type="button" class="terminal-copy" data-i18n="cliCopy">Copy</button></div>
           </div>
         </div>
       </div>
@@ -92,8 +101,10 @@
       <p>© 2026 rsspresso. MIT License.</p>
     </div>
   </footer>
-  <script src="/i18n.js?v=20261203-13" defer></script>
+  <script src="/i18n.js?v=20261203-15" defer></script>
   <script src="/cognito-email.js?v=20261203-6" defer></script>
-  <script src="/account.js?v=20261203-6" defer></script>
+  <script src="/magic-email.js?v=20261203-16" defer></script>
+  <script src="/account.js?v=20261203-16" defer></script>
+  <script src="/terminal-copy.js?v=20261203-15" defer></script>
 </body>
 </html>

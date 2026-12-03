@@ -6,6 +6,7 @@
   "scripts": {
     "build": "esbuild src/index.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/index.js --external:@aws-sdk/client-dynamodb --external:@aws-sdk/lib-dynamodb --external:@aws-sdk/client-bedrock-runtime",
     "build:scheduler": "esbuild src/scheduler.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/scheduler.js --external:@aws-sdk/client-dynamodb --external:@aws-sdk/lib-dynamodb",
+    "build:login-trigger": "esbuild src/login-trigger.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/login-trigger.js --external:@aws-sdk/client-dynamodb --external:@aws-sdk/lib-dynamodb",
     "dev": "tsx watch src/index.ts",
     "test": "jest",
     "test:watch": "jest --watch",

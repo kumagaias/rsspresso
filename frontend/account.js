@@ -10,6 +10,10 @@
   const issueButton = byId('issue-token');
   const token = byId('api-token');
   let cognito;
+  let magic;
+  let magicEnabled = false;
+  const link = /^#login=([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})$/i.exec(window.location.hash);
+  if (window.location.hash.startsWith('#login=')) history.replaceState(null, '', window.location.pathname + window.location.search);
   let stage = '';
   let existing = false;
   let accessToken = '';
@@ -36,7 +40,7 @@
     busy(emailForm, true);
     try {
       if (register) { await cognito.signUp(email()); requestCodeView('signup'); }
-      else { await cognito.begin(email()); requestCodeView('login'); }
+      else { await (magicEnabled ? magic : cognito).begin(email()); requestCodeView('login'); }
     } catch { setStatus('accountUnavailable'); }
     finally { busy(emailForm, false); }
   }
@@ -66,7 +70,7 @@
     busy(codeForm, true);
     try {
       if (stage === 'signup') await cognito.resendConfirmation();
-      else await cognito.begin(email());
+      else await (magicEnabled ? magic : cognito).begin(email());
       setStatus('accountCodeSent');
     } catch { setStatus('accountUnavailable'); }
     finally { busy(codeForm, false); }
@@ -78,10 +82,10 @@
       const code = byId('account-code').value.trim();
       if (stage === 'signup') {
         await cognito.confirmSignUp(code);
-        await cognito.begin(email());
+        await (magicEnabled ? magic : cognito).begin(email());
         requestCodeView('login'); setStatus('accountSignupVerified');
       } else {
-        const result = await cognito.verify(code);
+        const result = magicEnabled ? await magic.verify('code', code) : await cognito.verify(code);
         accessToken = result.AccessToken;
         expiresAt = Date.now() + Math.max(0, (result.ExpiresIn || 3600) - 30) * 1000;
         await loadAccount();
@@ -108,6 +112,17 @@
     .then(config => {
       if (!config.enabled) { setStatus('accountPending'); return; }
       cognito = new CognitoEmailAuth();
+      magic = new MagicEmailAuth();
+      magicEnabled = config.magicLoginEnabled === true;
       resetToLogin(); setStatus('accountSignInDescription');
+      if (link && magicEnabled) {
+        magic.challengeId = link[1];
+        setStatus('accountLoading');
+        magic.verify('link', link[2]).then(result => {
+          accessToken = result.AccessToken;
+          expiresAt = Date.now() + Math.max(0, (result.ExpiresIn || 3600) - 30) * 1000;
+          return loadAccount();
+        }).catch(() => setStatus('accountUnavailable'));
+      }
     }).catch(() => setStatus('accountPending'));
 })();

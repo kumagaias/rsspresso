@@ -1,20 +1,39 @@
 {
-  "name": "rss-rescue-crew",
-  "version": "0.1.0",
-  "displayName": "RSS Rescue Crew",
-  "description": "Investigate unhealthy RSS feeds using the rsspresso catalog.",
-  "agents": ["agents/rss-rescue.json"],
-  "skills": ["skills/rss-rescue"],
+  "name": "rsspresso-crew",
+  "version": "1.0.0",
+  "displayName": "RSSPresso Crew",
+  "description": "Complete RSS feed management with specialized agents for discovery, monitoring, analysis, and content curation.",
+  "agents": [
+    "agents/rss-rescue.json",
+    "agents/feed-curator.json",
+    "agents/feed-monitor.json",
+    "agents/trend-analyst.json",
+    "agents/digest-writer.json"
+  ],
+  "skills": [
+    "skills/rss-rescue",
+    "skills/feed-curator",
+    "skills/feed-monitor",
+    "skills/trend-analyst",
+    "skills/digest-writer"
+  ],
   "ui": {
     "entry": "index.mjs",
-    "pages": [{ "route": "/apps/rss-rescue-crew", "label": "RSS Rescue", "icon": "Activity" }]
+    "pages": [
+      { "route": "/apps/rsspresso-crew", "label": "RSSPresso", "icon": "Newspaper" },
+      { "route": "/apps/rsspresso-crew/rescue", "label": "Feed Rescue", "icon": "Activity" },
+      { "route": "/apps/rsspresso-crew/curator", "label": "Feed Curator", "icon": "Sparkles" },
+      { "route": "/apps/rsspresso-crew/monitor", "label": "Feed Monitor", "icon": "LineChart" },
+      { "route": "/apps/rsspresso-crew/analyst", "label": "Trend Analyst", "icon": "TrendingUp" },
+      { "route": "/apps/rsspresso-crew/digest", "label": "Digest Writer", "icon": "FileText" }
+    ]
   },
   "permissions": {
     "chatLaunch": {
-      "keyPrefix": "rss-rescue-crew-",
-      "agents": ["rss-rescue"],
+      "keyPrefix": "rsspresso-crew-",
+      "agents": ["rss-rescue", "feed-curator", "feed-monitor", "trend-analyst", "digest-writer"],
       "memoryModes": ["persistent"]
     }
   },
-  "tags": ["rss", "monitoring", "research"]
+  "tags": ["rss", "monitoring", "research", "content", "analysis", "curation"]
 }

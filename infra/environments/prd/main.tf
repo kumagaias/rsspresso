@@ -248,6 +248,7 @@ resource "aws_lambda_function" "api" {
       COGNITO_USER_POOL_ID   = aws_cognito_user_pool.rsspresso.id
       COGNITO_CLIENT_ID      = var.cognito_login_enabled ? aws_cloudformation_stack.cognito_client[0].outputs["ClientId"] : ""
       COGNITO_BROKER_ENABLED = tostring(var.cognito_login_enabled)
+      MAGIC_LOGIN_ENABLED    = tostring(var.magic_login_enabled)
     }
   }
 
@@ -280,6 +281,7 @@ resource "aws_lambda_function" "api_ecr" {
       COGNITO_USER_POOL_ID   = aws_cognito_user_pool.rsspresso.id
       COGNITO_CLIENT_ID      = var.cognito_login_enabled ? aws_cloudformation_stack.cognito_client[0].outputs["ClientId"] : ""
       COGNITO_BROKER_ENABLED = tostring(var.cognito_login_enabled)
+      MAGIC_LOGIN_ENABLED    = tostring(var.magic_login_enabled)
     }
   }
 

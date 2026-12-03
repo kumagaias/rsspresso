@@ -33,7 +33,7 @@ jobs:
       - name: Run linter
         run: |
           cd backend
-          npm run lint || echo "⚠️ Linting issues found"
+          npm run lint
       
       - name: Run unit tests
         run: |

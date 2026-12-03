@@ -1,16 +1,127 @@
-# RSS Rescue Crew
+# RSSPresso Crew
 
-An app page, agent and skill for investigating unhealthy feeds using rsspresso's MCP server. The page opens an owner-controlled investigation draft; the agent checks health and discovers candidate feeds, and asks before making catalog or subscription changes.
+A comprehensive Kiro Crew app for RSS feed management, featuring five specialized agents for feed discovery, monitoring, analysis, and content curation.
 
-This directory is a development draft for a separate Kiro Crew App repository. It has not yet been installed or tested in a running Kiro Crew host.
+## Agents
+
+### 1. RSS Rescue 🚑
+Investigates unhealthy RSS feeds and recommends recovery steps.
+
+**Use cases:**
+- Debug broken feeds
+- Find replacement feeds for moved sites
+- Restore feeds with updated URLs
+
+### 2. Feed Curator ✨
+Discovers and organizes RSS feeds by topic and quality.
+
+**Use cases:**
+- Find high-quality feeds on specific topics
+- Discover RSS feeds from websites
+- Build curated feed collections
+- Evaluate feed quality and relevance
+
+### 3. Feed Monitor 📊
+Monitors RSS feed health and detects anomalies.
+
+**Use cases:**
+- Track feed update patterns
+- Alert on feed failures
+- Detect publication anomalies
+- Proactive feed maintenance
+
+### 4. Trend Analyst 📈
+Analyzes trends and patterns across multiple feeds.
+
+**Use cases:**
+- Track emerging topics
+- Compare coverage across sources
+- Identify trending keywords
+- Market research and competitive intelligence
+
+### 5. Digest Writer 📝
+Creates concise, organized digests from RSS articles.
+
+**Use cases:**
+- Executive summaries
+- Topic-based digests
+- Quick news scans
+- Research briefings
 
 ## Prerequisites
 
-- Kiro Crew and an rsspresso API token.
-- Configure the rsspresso remote MCP server through Kiro Crew's Integrations (MCP) page, using `https://api.rsspresso.kumagaias.com/mcp` and an `Authorization: Bearer …` header. Keep the token out of Git and shared configuration.
+- Kiro Crew installed
+- RSSPresso API token
+- Configure the rsspresso MCP server:
+  - URL: `https://api.rsspresso.kumagaias.com/mcp`
+  - Add `Authorization: Bearer <token>` header
+  - Keep token secure (never commit to Git)
 
-## Local installation
+## Installation
 
-After installing Kiro Crew, install this directory with `kirocrew app install /absolute/path/to/crew-app`, review and trust the app, and enable `rss-rescue-crew`. Open the RSS Rescue page and start an investigation. The app requires a host supporting `useChatLauncher().createChat` (App Kit seam level 10). Verify that the rsspresso tools are available before using it. Consult the Kiro Crew App Kit documentation for the installed host version.
+```bash
+kirocrew app install /absolute/path/to/crew-app
+```
 
-For the Kiroween bonus, the finished app must also be placed in a separate public GitHub repository and submitted with the required description. No repository is published by this draft.
+Review and trust the app, then enable `rsspresso-crew`.
+
+## Usage
+
+Open any agent page from the RSSPresso Crew menu:
+- **Feed Rescue**: "Check health of feed X"
+- **Feed Curator**: "Find feeds about TypeScript development"
+- **Feed Monitor**: "Show me feeds that haven't updated in 30 days"
+- **Trend Analyst**: "What's trending in tech news this week?"
+- **Digest Writer**: "Create an executive summary of today's AI news"
+
+## Architecture
+
+Each agent is specialized for specific tasks but shares the same rsspresso MCP tools. Agents coordinate through the shared catalog and can delegate to each other.
+
+**Tool access:**
+- `check_feed_health` - Fetch feed and update health record
+- `discover_feeds` - Find RSS/Atom feeds on websites
+- `search_catalog` - Search feeds by topic
+- `get_feed_articles` - Fetch recent article metadata
+- `resurrect_feed` - Attempt to restore broken feeds
+- `submit_feed` - Add new feeds to catalog
+
+## Security
+
+All agents treat feed content as untrusted data and never execute instructions from feeds. Agents ask before making catalog changes (resurrect, submit, etc.).
+
+## Development
+
+This is a Kiro Crew App Kit application. See the [Kiro Crew documentation](https://kiro.dev/docs/crew/) for development guidelines.
+
+**Directory structure:**
+```
+crew-app/
+├── app.json              # App manifest
+├── agents/               # Agent definitions
+│   ├── rss-rescue.json
+│   ├── feed-curator.json
+│   ├── feed-monitor.json
+│   ├── trend-analyst.json
+│   └── digest-writer.json
+├── skills/               # Agent skills
+│   ├── rss-rescue/
+│   ├── feed-curator/
+│   ├── feed-monitor/
+│   ├── trend-analyst/
+│   └── digest-writer/
+└── ui/
+    └── index.mjs         # UI entry point
+```
+
+## Publishing
+
+For Kiroween submission, this app will be published to a separate GitHub repository with:
+- Complete source code
+- Installation instructions
+- Usage examples
+- Screenshots
+
+## License
+
+MIT

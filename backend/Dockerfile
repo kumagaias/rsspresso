@@ -6,7 +6,7 @@ RUN npm ci
 
 COPY tsconfig.json ./
 COPY src ./src
-RUN npm run build && npm run build:scheduler && npm prune --omit=dev && npm cache clean --force
+RUN npm run build && npm run build:scheduler && npm run build:login-trigger && npm prune --omit=dev && npm cache clean --force
 
 FROM public.ecr.aws/lambda/nodejs:22
 WORKDIR ${LAMBDA_TASK_ROOT}

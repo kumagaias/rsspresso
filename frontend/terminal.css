@@ -1,0 +1,45 @@
+.terminal-command {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: #24221f;
+  color: #f7f3e9;
+}
+
+.terminal-command .terminal-prompt {
+  align-self: center;
+  padding-left: 1rem;
+  color: #73c9aa;
+  font-family: monospace;
+}
+
+.terminal-command pre,
+.kiro-config-panel .terminal-command pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.9rem 0.6rem;
+  overflow-x: auto;
+  white-space: pre;
+  background: transparent;
+  color: inherit;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.terminal-copy {
+  flex: 0 0 auto;
+  padding: 0.65rem 0.8rem;
+  border: 0;
+  border-left: 1px solid #695a45;
+  background: transparent;
+  color: #f7f3e9;
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.terminal-copy:hover { background: #3b3832; }
+.terminal-copy:focus-visible { outline: 2px solid #a4e4c8; outline-offset: -3px; }

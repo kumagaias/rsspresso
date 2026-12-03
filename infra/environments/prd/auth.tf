@@ -17,6 +17,22 @@ resource "aws_cognito_user_pool" "rsspresso" {
     source_arn            = "arn:aws:ses:${var.aws_region}:${data.aws_caller_identity.current.account_id}:identity/rsspresso.kumagaias.com"
   }
 
+  dynamic "lambda_config" {
+    for_each = var.magic_login_enabled ? [1] : []
+    content {
+      define_auth_challenge          = aws_lambda_function.login_challenge[0].arn
+      create_auth_challenge          = aws_lambda_function.login_challenge[0].arn
+      verify_auth_challenge_response = aws_lambda_function.login_challenge[0].arn
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = !var.magic_login_enabled || (var.magic_login_resources_enabled && var.cognito_login_enabled && var.lambda_image_tag != "")
+      error_message = "Prepare the custom login Lambda and enable Cognito before enabling magic login."
+    }
+  }
+
   username_configuration {
     case_sensitive = false
   }
@@ -56,7 +72,7 @@ resource "aws_cloudformation_stack" "cognito_client" {
           UserPoolId                 = aws_cognito_user_pool.rsspresso.id
           ClientName                 = "rsspresso-private-prd"
           GenerateSecret             = true
-          ExplicitAuthFlows          = ["ALLOW_USER_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
+          ExplicitAuthFlows          = concat(["ALLOW_USER_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"], var.magic_login_resources_enabled ? ["ALLOW_CUSTOM_AUTH"] : [])
           PreventUserExistenceErrors = "ENABLED"
           EnableTokenRevocation      = true
           AuthSessionValidity        = 15

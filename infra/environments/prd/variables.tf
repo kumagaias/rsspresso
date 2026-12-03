@@ -29,3 +29,15 @@ variable "cognito_resources_enabled" {
   type        = bool
   default     = false
 }
+
+variable "magic_login_resources_enabled" {
+  description = "Prepare the custom login trigger before enabling it in the user pool."
+  type        = bool
+  default     = false
+}
+
+variable "magic_login_enabled" {
+  description = "Enable code-or-link custom authentication after validating its infrastructure."
+  type        = bool
+  default     = false
+}

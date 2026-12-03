@@ -9,12 +9,12 @@ import { emailRateIdentity, normalizeEmail, sendVerificationCode, verifyEmailAnd
 import { encryptUserToken } from './lib/token-vault.js';
 import { getUserProfile } from './lib/dynamodb.js';
 import { createHash, randomBytes } from 'node:crypto';
-import { startEmailSignIn, tokenEncryptionKey, verifyEmailSignIn } from './lib/cognito-broker.js';
+import { startEmailSignIn, tokenEncryptionKey, verifyEmailSignIn, startCustomEmailSignIn, completeCustomEmailSignIn } from './lib/cognito-broker.js';
 
 jest.mock('./lib/cognito.js', () => ({ requireCognitoUser: jest.fn(), publicCognitoConfig: jest.fn() }));
 jest.mock('./lib/rateLimit.js', () => ({ consumeRateLimit: jest.fn(), RateLimitStoreUnavailableError: class extends Error {} }));
 jest.mock('./lib/auth.js', () => ({ issueApiKeyForUser: jest.fn() }));
-jest.mock('./lib/cognito-broker.js', () => ({ tokenEncryptionKey: jest.fn(async () => process.env.TOKEN_ENCRYPTION_KEY), canonicalCognitoEmail: (value: string) => value, signUpWithEmail: jest.fn(), confirmEmailSignUp: jest.fn(), startEmailSignIn: jest.fn(), verifyEmailSignIn: jest.fn() }));
+jest.mock('./lib/cognito-broker.js', () => ({ tokenEncryptionKey: jest.fn(async () => process.env.TOKEN_ENCRYPTION_KEY), canonicalCognitoEmail: (value: string) => value, signUpWithEmail: jest.fn(), confirmEmailSignUp: jest.fn(), startEmailSignIn: jest.fn(), verifyEmailSignIn: jest.fn(), startCustomEmailSignIn: jest.fn(), completeCustomEmailSignIn: jest.fn() }));
 jest.mock('./lib/dynamodb.js', () => ({ getUserProfile: jest.fn(), ApiKeyRotationConflictError: class extends Error {} }));
 jest.mock('./handlers/chat.js', () => ({ handleChat: jest.fn() }));
 jest.mock('./handlers/mcp.js', () => ({}));
@@ -31,6 +31,36 @@ const request = {
   rawPath: '/v1/keys', headers: {},
   requestContext: { requestId: 'test', http: { method: 'POST', sourceIp: '192.0.2.1' } },
 } as APIGatewayProxyEventV2;
+
+describe('magic login endpoint', () => {
+  const id = 'f0771a75-df6e-4e1f-ac8a-dd1dec6552a8';
+  const event = (body: object) => ({ ...request, rawPath: '/v1/auth/magic', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) as APIGatewayProxyEventV2;
+  beforeEach(() => { jest.resetAllMocks(); process.env.COGNITO_BROKER_ENABLED = 'true'; process.env.MAGIC_LOGIN_ENABLED = 'true'; (consumeRateLimit as jest.Mock).mockResolvedValue({ allowed: true }); (normalizeEmail as jest.Mock).mockImplementation((value: unknown) => value); (emailRateIdentity as jest.Mock).mockReturnValue('email-hash'); });
+  afterEach(() => { delete process.env.MAGIC_LOGIN_ENABLED; delete process.env.COGNITO_BROKER_ENABLED; });
+
+  it('starts an email challenge under the shared and per-address rate limits', async () => {
+    (startCustomEmailSignIn as jest.Mock).mockResolvedValue(id);
+    const response = await handler(event({ action: 'begin', email: 'reader@example.org' })) as { statusCode: number; body: string; headers: Record<string, string> };
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body)).toEqual({ challengeId: id });
+    expect(response.headers['Cache-Control']).toBe('no-store');
+    expect(consumeRateLimit).toHaveBeenCalledWith('magic_begin_email', 'email-hash', 3, 3600000);
+  });
+
+  it('validates and rate-limits link redemption', async () => {
+    (completeCustomEmailSignIn as jest.Mock).mockResolvedValue({ accessToken: 'access', expiresIn: 3600 });
+    const token = 'a'.repeat(43);
+    const response = await handler(event({ action: 'verify', challengeId: id, kind: 'link', proof: token })) as { statusCode: number };
+    expect(response.statusCode).toBe(200);
+    expect(completeCustomEmailSignIn).toHaveBeenCalledWith(id, 'link', token);
+    expect((await handler(event({ action: 'verify', challengeId: id, kind: 'link', proof: 'bad' })) as { statusCode: number }).statusCode).toBe(400);
+  });
+
+  it('keeps the new route disabled by default', async () => {
+    delete process.env.MAGIC_LOGIN_ENABLED;
+    expect((await handler(event({ action: 'begin', email: 'reader@example.org' })) as { statusCode: number }).statusCode).toBe(404);
+  });
+});
 
 describe('token issuance endpoint', () => {
   beforeEach(() => { jest.resetAllMocks(); (tokenEncryptionKey as jest.Mock).mockImplementation(async () => process.env.TOKEN_ENCRYPTION_KEY); });
