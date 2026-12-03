@@ -3,7 +3,7 @@ import { docClient } from './dynamodb.js';
 import { ses } from './email-token.js';
 import { consumeLoginProof } from './login-proof-store.js';
 
-jest.mock('./cognito-broker.js', () => ({ tokenEncryptionKey: jest.fn().mockResolvedValue('pepper') }));
+jest.mock('./cognito-broker.js', () => ({ loginProofKey: jest.fn().mockResolvedValue('pepper') }));
 jest.mock('./dynamodb.js', () => ({ docClient: { send: jest.fn().mockResolvedValue({}) } }));
 jest.mock('./email-token.js', () => ({ ses: { send: jest.fn().mockResolvedValue({}) } }));
 jest.mock('./login-proof-store.js', () => ({ consumeLoginProof: jest.fn().mockResolvedValue(true) }));
@@ -34,6 +34,23 @@ test('stores only proof hashes and sends the code and fragment link together', a
 test('does not send a message to unknown Cognito users', async () => {
   await handleLoginChallenge(event('CreateAuthChallenge_Authentication', { userNotFound: true, userAttributes: { email: 'reader@example.org' } }));
   expect(ses.send).not.toHaveBeenCalled();
+});
+
+test('fails the challenge if storage fails before attempting to send email', async () => {
+  (docClient.send as jest.Mock).mockRejectedValueOnce(new Error('storage unavailable'));
+  await expect(handleLoginChallenge(event('CreateAuthChallenge_Authentication', { userAttributes: { email: 'reader@example.org' } }))).rejects.toThrow('storage unavailable');
+  expect(ses.send).not.toHaveBeenCalled();
+});
+
+test('fails the challenge if email delivery cannot be initiated', async () => {
+  (ses.send as jest.Mock).mockRejectedValueOnce(new Error('delivery unavailable'));
+  await expect(handleLoginChallenge(event('CreateAuthChallenge_Authentication', { userAttributes: { email: 'reader@example.org' } }))).rejects.toThrow('delivery unavailable');
+});
+
+test('never accepts a proof for a user Cognito reports as unknown', async () => {
+  const result = await handleLoginChallenge(event('VerifyAuthChallengeResponse_Authentication', { userNotFound: true, privateChallengeParameters: { challengeId: 'id' }, challengeAnswer: 'link:proof' }));
+  expect(result.response.answerCorrect).toBe(false);
+  expect(consumeLoginProof).not.toHaveBeenCalled();
 });
 
 test('routes link proof to the one-time verifier', async () => {

@@ -28,9 +28,11 @@ function config() {
 
 async function secret(): Promise<string> {
   const { pool, clientId } = config();
-  const context = `${pool}:${clientId}`;
+  const expectedClientName = process.env.COGNITO_EXPECTED_CLIENT_NAME || '';
+  const context = JSON.stringify([pool, clientId, expectedClientName]);
   if (cachedSecret && cachedSecretContext === context) return cachedSecret;
-  const result = await client.send(new DescribeUserPoolClientCommand({ UserPoolId: pool, ClientId: clientId }), { abortSignal: AbortSignal.timeout(5000) });
+  const result = await client.send(new DescribeUserPoolClientCommand({ UserPoolId: pool, ClientId: clientId }), { abortSignal: AbortSignal.timeout(1500) });
+  if (expectedClientName && result.UserPoolClient?.ClientName !== expectedClientName) throw new Error('Unexpected Cognito client');
   const value = result.UserPoolClient?.ClientSecret;
   if (!value) throw new Error('Confidential Cognito client is not configured');
   cachedSecret = value;
@@ -48,6 +50,15 @@ export async function tokenEncryptionKey(): Promise<string> {
   const { pool, clientId } = config();
   return Buffer.from(hkdfSync('sha256', Buffer.from(await secret()), Buffer.from(pool), Buffer.from(`rsspresso-token-v1:${clientId}`), 32)).toString('base64url');
 }
+
+/** Login proofs and ephemeral sessions have keys separate from persisted API tokens. */
+async function loginKey(purpose: 'proof' | 'session'): Promise<string> {
+  const { pool, clientId } = config();
+  return Buffer.from(hkdfSync('sha256', Buffer.from(await secret()), Buffer.from(pool), Buffer.from(`rsspresso-login-${purpose}-v1:${clientId}`), 32)).toString('base64url');
+}
+
+export function loginProofKey(): Promise<string> { return loginKey('proof'); }
+function loginSessionKey(): Promise<string> { return loginKey('session'); }
 
 export async function signUpWithEmail(email: string): Promise<void> {
   const { clientId } = config();
@@ -87,6 +98,12 @@ export async function verifyEmailSignIn(email: string, code: string, session: st
 }
 
 const loginTable = process.env.DYNAMODB_TABLE || 'rsspresso-prd';
+export class InvalidLoginProofError extends Error {
+  constructor() { super('Invalid or expired sign-in proof'); this.name = 'InvalidLoginProofError'; }
+}
+export class LoginChallengePendingError extends Error {
+  constructor() { super('Sign-in challenge is not ready'); this.name = 'LoginChallengePendingError'; }
+}
 
 /** Store the Cognito session server-side so an email link can be opened on another device. */
 export async function startCustomEmailSignIn(email: string): Promise<string> {
@@ -94,7 +111,7 @@ export async function startCustomEmailSignIn(email: string): Promise<string> {
   const result = await client.send(new InitiateAuthCommand({ ClientId: clientId, AuthFlow: 'CUSTOM_AUTH', AuthParameters: { USERNAME: email, CHALLENGE_NAME: 'CUSTOM_CHALLENGE', SECRET_HASH: await secretHash(email) } }), { abortSignal: AbortSignal.timeout(15000) });
   const id = result.ChallengeParameters?.challengeId;
   if (result.ChallengeName !== 'CUSTOM_CHALLENGE' || !result.Session || !id || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Unexpected custom authentication challenge');
-  const encrypted = encryptUserToken(JSON.stringify({ email, session: result.Session }), `login-session:${id}`, await tokenEncryptionKey());
+  const encrypted = encryptUserToken(JSON.stringify({ email, session: result.Session }), `login-session:${id}`, await loginSessionKey());
   await docClient.send(new UpdateCommand({
     TableName: loginTable, Key: { PK: `LOGIN#${id}`, SK: 'CHALLENGE' },
     UpdateExpression: 'SET encryptedSession = :session',
@@ -106,12 +123,13 @@ export async function startCustomEmailSignIn(email: string): Promise<string> {
 
 /** Cognito calls the verifier, which atomically consumes either the code or link. */
 export async function completeCustomEmailSignIn(id: string, kind: 'code' | 'link', proof: string): Promise<{ accessToken: string; expiresIn: number }> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Invalid authentication challenge');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new InvalidLoginProofError();
   const result = await docClient.send(new GetCommand({ TableName: loginTable, Key: { PK: `LOGIN#${id}`, SK: 'CHALLENGE' }, ConsistentRead: true }));
   const record = result.Item;
-  if (!record || typeof record.encryptedSession !== 'string' || typeof record.expiresAt !== 'number' || record.expiresAt <= Date.now() || record.consumedAt) throw new Error('Invalid authentication challenge');
-  if (!await checkLoginProof(id, proof, kind, await tokenEncryptionKey())) throw new Error('Invalid authentication challenge');
-  const context = JSON.parse(decryptUserToken(record.encryptedSession, `login-session:${id}`, await tokenEncryptionKey())) as { email?: unknown; session?: unknown };
+  if (!record || typeof record.expiresAt !== 'number' || record.expiresAt <= Date.now() || record.consumedAt) throw new InvalidLoginProofError();
+  if (typeof record.encryptedSession !== 'string') throw new LoginChallengePendingError();
+  if (!await checkLoginProof(id, proof, kind, await loginProofKey())) throw new InvalidLoginProofError();
+  const context = JSON.parse(decryptUserToken(record.encryptedSession, `login-session:${id}`, await loginSessionKey())) as { email?: unknown; session?: unknown };
   if (typeof context.email !== 'string' || typeof context.session !== 'string') throw new Error('Invalid authentication session');
   const { clientId } = config();
   const response = await client.send(new RespondToAuthChallengeCommand({ ClientId: clientId, ChallengeName: 'CUSTOM_CHALLENGE', Session: context.session, ChallengeResponses: { USERNAME: context.email, ANSWER: `${kind}:${proof}`, SECRET_HASH: await secretHash(context.email) } }), { abortSignal: AbortSignal.timeout(15000) });

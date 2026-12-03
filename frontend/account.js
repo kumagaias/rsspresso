@@ -23,6 +23,9 @@
   function setStatus(key) { statusKey = key; status.textContent = t(key); }
   function resetToLogin() {
     accessToken = ''; expiresAt = 0; existing = false;
+    stage = '';
+    if (magic) magic.challengeId = '';
+    if (cognito) { cognito.session = ''; cognito.username = ''; }
     token.textContent = ''; byId('account-kiro-config').textContent = '';
     accountView.hidden = true; loginView.hidden = false;
     emailForm.hidden = false; codeForm.hidden = true; byId('account-code').value = '';
@@ -90,7 +93,7 @@
         expiresAt = Date.now() + Math.max(0, (result.ExpiresIn || 3600) - 30) * 1000;
         await loadAccount();
       }
-    } catch { setStatus('accountUnavailable'); }
+    } catch (error) { setStatus(magicEnabled && stage === 'login' && error.status === 400 ? 'accountInvalidProof' : 'accountUnavailable'); }
     finally { busy(codeForm, false); }
   });
   issueButton.addEventListener('click', async () => {
@@ -122,7 +125,7 @@
           accessToken = result.AccessToken;
           expiresAt = Date.now() + Math.max(0, (result.ExpiresIn || 3600) - 30) * 1000;
           return loadAccount();
-        }).catch(() => setStatus('accountUnavailable'));
+        }).catch(error => setStatus(error.status === 400 ? 'accountInvalidProof' : 'accountUnavailable'));
       }
     }).catch(() => setStatus('accountPending'));
 })();

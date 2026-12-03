@@ -1,6 +1,7 @@
 (() => {
   const messages = {
     en: {
+      accountInvalidProof: 'The sign-in code or link is invalid or expired. Check it or request a new one.',
       cliCopy: 'Copy', cliCopied: 'Copied', cliCopyFailed: 'Copy failed',
       cliSetupTitle: 'Add from the CLI', cliTokenHint: 'Set RSSPRESSO_API_TOKEN in the environment where the client runs. Keep your token out of shell history and shared project files.', cliKiroHint: 'Kiro: save the Kiro configuration above as a private file, then import it:', cliClaudeHint: 'Claude Code: the command stores the expanded token in your user configuration.',
       home: 'Home', discover: 'Discover', mcp: 'MCP', catalog: 'Catalog', language: 'Language', account: 'My page',
@@ -40,6 +41,7 @@
       tokenInvalid: 'The code is invalid or expired. Check it or request another code.', tokenError: 'The request could not be completed. Please try again.', tokenRate: 'Too many requests. Please try again later.',
     },
     ja: {
+      accountInvalidProof: 'ログインコードまたはリンクが無効か、有効期限切れです。確認するか、新しいものをリクエストしてください。',
       cliCopy: 'コピー', cliCopied: 'コピー済み', cliCopyFailed: '失敗しました',
       cliSetupTitle: 'CLI から追加', cliTokenHint: 'クライアントを起動する環境に RSSPRESSO_API_TOKEN を設定してください。トークンをシェル履歴や共有ファイルに残さないでください。', cliKiroHint: 'Kiro: 上の Kiro 設定を非公開のファイルに保存し、次のコマンドで取り込みます。', cliClaudeHint: 'Claude Code: コマンドは展開したトークンをユーザー設定に保存します。',
       home: 'ホーム', discover: 'フィードを探す', mcp: 'MCP', catalog: 'カタログ', language: '言語', account: 'マイページ',

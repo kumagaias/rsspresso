@@ -7,7 +7,7 @@ import { handleLoginChallenge } from './login-challenge.js';
 jest.mock('./dynamodb.js', () => ({ docClient: { send: jest.fn() } }));
 jest.mock('./email-token.js', () => ({ ses: { send: jest.fn() } }));
 
-test('a code typo leaves the emailed link usable, then both proofs reject replay', async () => {
+test.each(['link', 'code'] as const)('a code typo leaves the emailed %s usable, then both proofs reject replay', async method => {
   process.env.COGNITO_USER_POOL_ID = 'pool';
   process.env.COGNITO_CLIENT_ID = 'client';
   let record: Record<string, any> | undefined;
@@ -49,8 +49,9 @@ test('a code typo leaves the emailed link usable, then both proofs reject replay
     expect(token).toBeDefined();
     const wrong = code === '00000000' ? '00000001' : '00000000';
     await expect(completeCustomEmailSignIn(id, 'code', wrong)).rejects.toThrow();
-    await expect(completeCustomEmailSignIn(id, 'link', token!)).resolves.toEqual({ accessToken: 'access', expiresIn: 3600 });
-    await expect(completeCustomEmailSignIn(id, 'code', code!)).rejects.toThrow();
+    const proof = method === 'link' ? token! : code!;
+    await expect(completeCustomEmailSignIn(id, method, proof)).resolves.toEqual({ accessToken: 'access', expiresIn: 3600 });
+    await expect(completeCustomEmailSignIn(id, method === 'link' ? 'code' : 'link', method === 'link' ? code! : token!)).rejects.toThrow();
   } finally {
     cognito.mockRestore();
     delete process.env.COGNITO_USER_POOL_ID;

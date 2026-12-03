@@ -20,7 +20,7 @@ resource "aws_iam_role_policy" "login_challenge" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Action = ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:GetItem"], Resource = aws_dynamodb_table.main.arn },
+      { Effect = "Allow", Action = ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:GetItem"], Resource = aws_dynamodb_table.main.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["LOGIN#*"] }, Null = { "dynamodb:LeadingKeys" = "false" } } },
       { Effect = "Allow", Action = ["ses:SendEmail"], Resource = aws_sesv2_email_identity.rsspresso.arn, Condition = { StringEquals = { "ses:FromAddress" = "noreply@rsspresso.kumagaias.com" } } },
       { Effect = "Allow", Action = ["cognito-idp:DescribeUserPoolClient"], Resource = aws_cognito_user_pool.rsspresso.arn }
     ]
@@ -38,7 +38,7 @@ resource "aws_lambda_function" "login_challenge" {
   architectures = ["x86_64"]
 
   image_config { command = ["dist/login-trigger.handler"] }
-  environment { variables = { DYNAMODB_TABLE = aws_dynamodb_table.main.name } }
+  environment { variables = { DYNAMODB_TABLE = aws_dynamodb_table.main.name, COGNITO_EXPECTED_CLIENT_NAME = "rsspresso-private-prd" } }
   lifecycle {
     precondition {
       condition     = var.lambda_image_tag != "" && aws_sesv2_email_identity.rsspresso.verified_for_sending_status

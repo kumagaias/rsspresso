@@ -23,7 +23,7 @@ import { publicCognitoConfig, requireCognitoUser } from './lib/cognito.js';
 import { ApiKeyRotationConflictError, getUserProfile } from './lib/dynamodb.js';
 import { emailRateIdentity, InvalidEmailCodeError, normalizeEmail, sendVerificationCode, verifyEmailAndIssue } from './lib/email-token.js';
 import { decryptUserToken } from './lib/token-vault.js';
-import { tokenEncryptionKey, canonicalCognitoEmail, signUpWithEmail, confirmEmailSignUp, resendEmailSignUp, startEmailSignIn, verifyEmailSignIn, startCustomEmailSignIn, completeCustomEmailSignIn } from './lib/cognito-broker.js';
+import { tokenEncryptionKey, canonicalCognitoEmail, signUpWithEmail, confirmEmailSignUp, resendEmailSignUp, startEmailSignIn, verifyEmailSignIn, startCustomEmailSignIn, completeCustomEmailSignIn, InvalidLoginProofError, LoginChallengePendingError } from './lib/cognito-broker.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -225,6 +225,8 @@ export async function handler(
   } catch (error) {
     if (error instanceof ApiKeyRotationConflictError) return jsonResponse(event, 409, { error: 'Token changed during issuance. Reload and try again.' });
     if (error instanceof InvalidEmailCodeError) return jsonResponse(event, 400, { error: 'Invalid or expired verification code.' });
+    if (error instanceof InvalidLoginProofError) return jsonResponse(event, 400, { error: 'Invalid or expired sign-in code or link.' }, { 'Cache-Control': 'no-store' });
+    if (error instanceof LoginChallengePendingError) return jsonResponse(event, 409, { error: 'Sign-in is not ready. Please retry.' }, { 'Cache-Control': 'no-store', 'Retry-After': '1' });
     if (error instanceof HttpError) return jsonResponse(event, error.statusCode, { error: error.message });
     if (error instanceof FeedInputError) return jsonResponse(event, 422, { error: error.message });
     if (error instanceof ChatAiUnavailableError || error instanceof RateLimitStoreUnavailableError) {

@@ -21,6 +21,24 @@ aws --profile "$AWS_PROFILE" --region "$AWS_REGION" ecr describe-repositories \
 REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 REPOSITORY_URI="${REGISTRY}/${REPOSITORY_NAME}"
 
+# A push adds a new image to a repository retaining only the newest three.
+# Refuse if either live Lambda would fall outside that retention window.
+RECENT_DIGESTS="$(aws --profile "$AWS_PROFILE" --region "$AWS_REGION" ecr describe-images \
+  --repository-name "$REPOSITORY_NAME" \
+  --query 'reverse(sort_by(imageDetails,&imagePushedAt))[:2].imageDigest' --output text)"
+for FUNCTION_NAME in rsspresso-api-ecr-prd rsspresso-scheduler-ecr-prd; do
+  ACTIVE_URI="$(aws --profile "$AWS_PROFILE" --region "$AWS_REGION" lambda get-function \
+    --function-name "$FUNCTION_NAME" --query 'Code.ResolvedImageUri' --output text)"
+  case "$ACTIVE_URI" in
+    "$REPOSITORY_URI"@sha256:*) ACTIVE_DIGEST="${ACTIVE_URI##*@}" ;;
+    *) printf 'Refusing to publish: unexpected active image for %s.\n' "$FUNCTION_NAME" >&2; exit 1 ;;
+  esac
+  if ! printf '%s\n' "$RECENT_DIGESTS" | tr '\t' '\n' | rg -Fxq "$ACTIVE_DIGEST"; then
+    printf 'Refusing to publish: %s image would leave the three-image retention window.\n' "$FUNCTION_NAME" >&2
+    exit 1
+  fi
+done
+
 DOCKER_HOST="${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}"
 export DOCKER_HOST
 DOCKER_CONFIG="$(mktemp -d "${TMPDIR:-/tmp}/rsspresso-docker.XXXXXX")"

@@ -1,5 +1,5 @@
 import { CognitoIdentityProviderClient, DescribeUserPoolClientCommand, InitiateAuthCommand, RespondToAuthChallengeCommand, SignUpCommand } from '@aws-sdk/client-cognito-identity-provider';
-import { canonicalCognitoEmail, signUpWithEmail, startEmailSignIn, verifyEmailSignIn, tokenEncryptionKey } from './cognito-broker.js';
+import { canonicalCognitoEmail, signUpWithEmail, startEmailSignIn, verifyEmailSignIn, tokenEncryptionKey, loginProofKey } from './cognito-broker.js';
 
 test('collapses Gmail dot and plus aliases for one account', () => {
   expect(canonicalCognitoEmail('First.Last+alias@gmail.com')).toBe('firstlast@gmail.com');
@@ -22,6 +22,7 @@ test('uses a confidential client and permits only the email OTP challenge', asyn
   expect(send.mock.calls[2][0].input.ChallengeName).toBe('EMAIL_OTP');
   expect(response).toEqual({ accessToken: 'access', expiresIn: 3600 });
   expect(await tokenEncryptionKey()).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(await loginProofKey()).not.toBe(await tokenEncryptionKey());
   send.mockResolvedValueOnce({ UserConfirmed: false });
   await signUpWithEmail('reader@example.com');
   expect(send.mock.calls[3][0]).toBeInstanceOf(SignUpCommand);

@@ -4,7 +4,11 @@
     constructor() { this.challengeId = ''; }
     async call(body) {
       const response = await fetch('/v1/auth/magic', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
-      if (!response.ok) throw new Error('Authentication request failed');
+      if (!response.ok) {
+        const error = new Error('Authentication request failed');
+        error.status = response.status;
+        throw error;
+      }
       return response.json();
     }
     async begin(email) {
@@ -14,7 +18,16 @@
     }
     async verify(kind, proof) {
       if (!this.challengeId || (kind === 'code' ? !/^\d{8}$/.test(proof) : kind !== 'link' || !/^[A-Za-z0-9_-]{43}$/.test(proof))) throw new Error('Invalid proof');
-      const result = await this.call({ action: 'verify', challengeId: this.challengeId, kind, proof });
+      let result;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          result = await this.call({ action: 'verify', challengeId: this.challengeId, kind, proof });
+          break;
+        } catch (error) {
+          if (error.status !== 409 || kind !== 'link' || attempt === 3) throw error;
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+      }
       if (!result.accessToken || !result.expiresIn) throw new Error('Authentication incomplete');
       this.challengeId = '';
       return { AccessToken: result.accessToken, ExpiresIn: result.expiresIn };

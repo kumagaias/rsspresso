@@ -51,6 +51,8 @@ make publish-lambda-image
 
 Terraform retains the three most recently pushed images, regardless of tag. Do not publish multiple unused images while an older digest is active: the lifecycle policy can expire that digest and prevent Lambda from reactivating it. Keep the active digest among the newest three.
 
+The publishing script checks the live API and scheduler digests before building. It refuses a push if either would fall outside the three-image retention window. Resolve that condition deliberately before publishing; do not bypass the check or assume an image remains available for rollback.
+
 `make deploy-prd` and `make deploy-scheduler` currently publish this same image; they do not run Terraform or update a Lambda directly.
 
 ## 4. Activate ECR-backed Lambdas

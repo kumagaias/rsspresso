@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture one browser tab through the browser's built-in screen-share picker."""
+"""Capture one browser tab or application window through the browser share picker."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ PAGE = r"""<!doctype html>
   #status { margin-top: 24px; padding: 14px; background: #eef4ef; border-radius: 8px; }
 </style>
 <h1>Browser tab capture</h1>
-<p>Start capture, then choose only the project website tab in Chrome’s share picker.
+<p>Start capture, then choose only the __SOURCE__ in Chrome’s share picker.
 The recording stops automatically and saves locally.</p>
 <button id="start">Start __SECONDS__-second capture</button>
 <button id="stop" disabled>Stop and save</button>
@@ -97,6 +97,12 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("capture.webm"))
     parser.add_argument("--seconds", type=int, default=158)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--source-label",
+        choices=("project website tab", "Terminal window"),
+        default="project website tab",
+        help="Describe the one tab or application window to select in the share picker",
+    )
     args = parser.parse_args()
     if not 1 <= args.seconds <= 600:
         parser.error("--seconds must be between 1 and 600")
@@ -111,7 +117,7 @@ def main() -> int:
             if self.path not in ("/", "/index.html"):
                 self.send_error(404)
                 return
-            body = PAGE.replace("__SECONDS__", str(args.seconds)).encode()
+            body = PAGE.replace("__SECONDS__", str(args.seconds)).replace("__SOURCE__", args.source_label).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))

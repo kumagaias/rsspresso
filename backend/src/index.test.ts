@@ -9,12 +9,12 @@ import { emailRateIdentity, normalizeEmail, sendVerificationCode, verifyEmailAnd
 import { encryptUserToken } from './lib/token-vault.js';
 import { getUserProfile } from './lib/dynamodb.js';
 import { createHash, randomBytes } from 'node:crypto';
-import { startEmailSignIn, tokenEncryptionKey, verifyEmailSignIn, startCustomEmailSignIn, completeCustomEmailSignIn } from './lib/cognito-broker.js';
+import { startEmailSignIn, tokenEncryptionKey, verifyEmailSignIn, startCustomEmailSignIn, completeCustomEmailSignIn, InvalidLoginProofError } from './lib/cognito-broker.js';
 
 jest.mock('./lib/cognito.js', () => ({ requireCognitoUser: jest.fn(), publicCognitoConfig: jest.fn() }));
 jest.mock('./lib/rateLimit.js', () => ({ consumeRateLimit: jest.fn(), RateLimitStoreUnavailableError: class extends Error {} }));
 jest.mock('./lib/auth.js', () => ({ issueApiKeyForUser: jest.fn() }));
-jest.mock('./lib/cognito-broker.js', () => ({ tokenEncryptionKey: jest.fn(async () => process.env.TOKEN_ENCRYPTION_KEY), canonicalCognitoEmail: (value: string) => value, signUpWithEmail: jest.fn(), confirmEmailSignUp: jest.fn(), startEmailSignIn: jest.fn(), verifyEmailSignIn: jest.fn(), startCustomEmailSignIn: jest.fn(), completeCustomEmailSignIn: jest.fn() }));
+jest.mock('./lib/cognito-broker.js', () => ({ tokenEncryptionKey: jest.fn(async () => process.env.TOKEN_ENCRYPTION_KEY), canonicalCognitoEmail: (value: string) => value, signUpWithEmail: jest.fn(), confirmEmailSignUp: jest.fn(), startEmailSignIn: jest.fn(), verifyEmailSignIn: jest.fn(), startCustomEmailSignIn: jest.fn(), completeCustomEmailSignIn: jest.fn(), InvalidLoginProofError: class extends Error {}, LoginChallengePendingError: class extends Error {} }));
 jest.mock('./lib/dynamodb.js', () => ({ getUserProfile: jest.fn(), ApiKeyRotationConflictError: class extends Error {} }));
 jest.mock('./handlers/chat.js', () => ({ handleChat: jest.fn() }));
 jest.mock('./handlers/mcp.js', () => ({}));
@@ -54,6 +54,31 @@ describe('magic login endpoint', () => {
     expect(response.statusCode).toBe(200);
     expect(completeCustomEmailSignIn).toHaveBeenCalledWith(id, 'link', token);
     expect((await handler(event({ action: 'verify', challengeId: id, kind: 'link', proof: 'bad' })) as { statusCode: number }).statusCode).toBe(400);
+  });
+
+  it('returns a generic non-cacheable client error for an invalid or expired proof', async () => {
+    (completeCustomEmailSignIn as jest.Mock).mockRejectedValue(new InvalidLoginProofError());
+    const response = await handler(event({ action: 'verify', challengeId: id, kind: 'code', proof: '12345678' })) as { statusCode: number; body: string; headers: Record<string, string> };
+    expect(response.statusCode).toBe(400);
+    expect(response.headers['Cache-Control']).toBe('no-store');
+    expect(JSON.parse(response.body)).toEqual({ error: 'Invalid or expired sign-in code or link.' });
+    expect(response.body).not.toContain('12345678');
+  });
+
+  it('does not log a link proof or email when a dependency fails', async () => {
+    const proof = 'a'.repeat(43);
+    const errorLog = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      (completeCustomEmailSignIn as jest.Mock).mockRejectedValue(new Error(`sensitive ${proof} reader@example.org`));
+      const response = await handler(event({ action: 'verify', challengeId: id, kind: 'link', proof })) as { statusCode: number; body: string };
+      expect(response.statusCode).toBe(500);
+      const output = JSON.stringify(errorLog.mock.calls);
+      expect(output).not.toContain(proof);
+      expect(output).not.toContain('reader@example.org');
+      expect(response.body).not.toContain(proof);
+    } finally {
+      errorLog.mockRestore();
+    }
   });
 
   it('keeps the new route disabled by default', async () => {

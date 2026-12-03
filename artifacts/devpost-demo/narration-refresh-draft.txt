@@ -1,0 +1,15 @@
+Before opening the app, here's how Kiro shaped the build. Requirements define what feed recovery should do. The design maps the website, remote MCP, and data store. Tasks break that plan into steps, while steering files and hooks keep project guidance close by.
+
+RSS is a simple, open way to follow independent publishers. But feeds move, hosts change, and links go quiet. RSSpresso starts with a practical goal: find verified sources, watch their health, and bring broken feeds back when a safe replacement exists.
+
+Let's try the chat. I ask for English technology news. The request becomes a search of the existing catalog, and the chat returns feeds that are already verified. I can review each publisher and feed address before opening a source. When the catalog has no match, discovery can check a publisher's website for real RSS or Atom feeds before adding a source.
+
+The catalog keeps those sources browsable by topic, language, and status. It's a shared index, so the result can help people beyond one reading session.
+
+Feed health is where RSSpresso earns its name. A failing feed might return after a temporary outage, move to a new path, or appear under a different host or protocol. The recovery code retries the original address, discovers feeds from the site root, checks common paths, and tries www and HTTP or HTTPS variants. It validates a candidate before saving a replacement. If none work, it reports the failure instead of claiming a resurrection that didn't happen.
+
+Agents can reach the same catalog over the Model Context Protocol. In Codex, the endpoint and an environment-variable name define the connection. This video uses an intentionally invalid demo placeholder, so it shows the setup and an initialization handshake only. It does not claim an authenticated catalog search.
+
+On the architecture card, the project design sends the static site through CloudFront to S3, and routes API and MCP traffic to Lambda. DynamoDB stores the catalog. This slide reflects the documented design; it does not claim that every component is currently deployed.
+
+RSSpresso brings feed discovery, recovery, and agent access together. Keep the sources worth keeping. Thank you for watching.

@@ -27,10 +27,12 @@ Create a concise, truthful video that shows the actual website in use. Aim for t
   # Open the printed http://127.0.0.1:8765/ URL in the same browser.
   ```
 
-  Click Start, choose only the project tab in the browser's standard share picker, and confirm sharing. If the picker is blocked or denied, stop and report the blocker; do not bypass it. The helper does not capture microphone audio or send video outside the machine.
+  Click Start, choose only the project tab in the browser's standard share picker, and confirm sharing. For a separate Terminal clip, start a second helper on another port with `--source-label "Terminal window" --seconds 25 --port 8766 --output /tmp/demo-terminal.webm`, then choose only the Terminal app window. If the picker is blocked or denied, stop and report the blocker; do not bypass it. The helper does not capture microphone audio or send video outside the machine.
 - Write narration in the language of the intended audience. Use short, conversational clauses, contractions, and concrete verbs; spell out or naturally pronounce acronyms and URLs. On macOS, use an installed `say` voice and save the result locally; otherwise use an already available local TTS tool. Listen to a short sample before rendering the full script. Codex can write and revise the script, but it does not itself emit spoken audio unless a speech tool is available; `say` or another TTS engine produces the voice. Do not send narration to an external service unless the user authorizes it. If event rules require disclosure of synthetic narration, include it in the video or submission notes.
 - If the user requests a Kiro-use card, place one static slide immediately after the title. Derive its short claims from the project's `.kiro/` specs, steering files, and hooks; show the actual workflow or artifacts without implying that Kiro generated work the files do not support.
 - If the user requests an architecture card, place it immediately before the closing card. Verify which services are deployed before drawing them as live infrastructure; label a proposed design as a design. Use current official vendor icon packages (for AWS, the AWS Architecture Icons page) and only the components that matter to the demo. Keep the diagram short enough to read at video size.
+- For reusable cards, `scripts/render_demo_slides.py` can create a Kiro workflow card and an AWS design card. Pass the repository's `.kiro` directory and an extracted official AWS icon package; the AWS card is explicitly labeled as a design. Add cards with `--before-demo-slide` and `--after-demo-slide` during assembly.
+  Get the current icon package from the [AWS Architecture Icons page](https://aws.amazon.com/architecture/icons/); do not substitute third-party icons when the user asks for official AWS icons.
 - For a requested terminal MCP demo, inspect the server's tool definitions and choose a read-only tool. Show configuration with an environment-variable reference, never a bearer-token value. Keep credentials out of the recording, shell history, command arguments, logs, and artifacts. Run the configured client and wait for the read-only result before recording a successful test; do not invent one. If the user supplies a credential, use it only for the authorized local test and do not repeat or save it.
 - If the user wants Codex/OpenAI-generated speech, first check current official OpenAI audio documentation and available local tools. External API speech requires the user's authorization and configured credentials; prefer local speech when it meets the quality need.
 - Check that the generated audio has a readable, non-zero duration before assembling. If macOS `say` creates an empty file in a sandboxed run, retry locally with the permissions required for speech synthesis; do not treat the empty file as success or install another tool.
@@ -49,13 +51,27 @@ Create a concise, truthful video that shows the actual website in use. Aim for t
 - Save raw capture, narration, and final output in a task-specific directory. Leave original files untouched. Use the bundled assembler to add the still cards around the capture, lay the local narration over it, and enforce a total runtime limit:
 
   ```sh
+  python3 scripts/render_cards.py \
+    --project "Project name" \
+    --tagline "One verified sentence" \
+    --output-dir /tmp/demo-cards
+
+  python3 scripts/render_demo_slides.py \
+    --kiro-root .kiro \
+    --aws-icons-dir /path/to/extracted/aws-icons \
+    --output-dir /tmp/demo-cards
+
   python3 scripts/assemble_video.py \
     --capture /path/to/capture-1.webm /path/to/capture-2.webm \
     --capture-seconds 45 110 \
     --intro /tmp/demo-cards/intro.png \
+    --before-demo-slide /tmp/demo-cards/kiro-workflow.png \
+    --after-demo-slide /tmp/demo-cards/aws-architecture.png \
+    --slide-seconds 5 \
     --outro /tmp/demo-cards/outro.png \
     --voiceover /path/to/narration.aiff \
     --output /path/to/demo.mp4 \
+    --voiceover-delay-seconds 9 \
     --limit-seconds 175
   ```
 

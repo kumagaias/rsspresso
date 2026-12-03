@@ -14,6 +14,7 @@ test('limits attempts and atomically consumes the shared challenge', async () =>
   expect(await consumeLoginProof(id, '12345678', 'code', 'key')).toBe(true);
   expect(send.mock.calls[0][0].input.ConditionExpression).toContain('attempts < :max');
   expect(send.mock.calls[2][0].input.ConditionExpression).toContain('attribute_not_exists(consumedAt)');
+  expect(send.mock.calls[2][0].input.UpdateExpression).toContain('REMOVE encryptedSession, codeHash, linkHash');
 });
 
 test('rejects incorrect and already consumed proofs without accepting a replay', async () => {
