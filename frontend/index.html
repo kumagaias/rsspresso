@@ -7,7 +7,7 @@
   <meta name="description" content="Find, verify, and keep independent RSS feeds with rsspresso.">
   <title>rsspresso, keep good feeds alive</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="styles.css?v=20261203-3">
+  <link rel="stylesheet" href="styles.css?v=20261203-5">
 </head>
 <body>
   <header>
@@ -19,7 +19,8 @@
       <nav aria-label="Main navigation">
         <a href="/chat" data-i18n="discover">Discover</a>
         <a href="#setup" data-i18n="mcp">MCP</a>
-        <a href="#catalog" data-i18n="catalog">Catalog</a>
+          <a href="#catalog" data-i18n="catalog">Catalog</a>
+          <a href="/account" data-i18n="account">My page</a>
       <label class="language-control"><span class="visually-hidden">Language</span><select data-language-select aria-label="Language"><option value="en">EN</option><option value="ja">日本語</option></select></label>
       </nav>
     </div>
@@ -73,6 +74,7 @@
         <div>
           <h2 data-i18n="connectTitle">Connect your MCP client</h2>
           <p id="token-pending" class="section-subtitle" data-i18n="tokenPending">Email-based token issuance is being prepared. Existing tokens are currently unavailable.</p>
+          <p id="account-link" hidden><a class="button" href="/account" data-i18n="accountManage">Manage your token</a></p>
           <p data-i18n="connectHint">Use the endpoint and Bearer token with any MCP client that supports remote HTTP connections.</p>
           <div id="token-issuance" class="token-issuance" hidden>
             <form id="token-email-form" class="token-step">
@@ -100,6 +102,13 @@
         </div>
         <div class="setup-config">
           <h3 data-i18n="configTitle">Example MCP configuration</h3>
+          <div class="mcp-tabs" role="tablist" aria-label="MCP clients">
+            <button type="button" role="tab" aria-selected="true" data-mcp-client="kiro">Kiro</button>
+            <button type="button" role="tab" aria-selected="false" data-mcp-client="codex" tabindex="-1">Codex</button>
+            <button type="button" role="tab" aria-selected="false" data-mcp-client="claude" tabindex="-1">Claude Code</button>
+          </div>
+          <p id="mcp-config-path"><code>~/.kiro/settings/mcp.json</code></p>
+          <p data-i18n="configTokenHint">Replace YOUR_API_TOKEN with your token. For Codex and Claude Code, set RSSPRESSO_API_TOKEN in the environment where the client starts.</p>
           <pre><code id="kiro-config">{
   "mcpServers": {
     "rsspresso": {
@@ -187,9 +196,9 @@
     </div>
   </footer>
 
-  <script src="/i18n.js?v=20261203-3" defer></script>
-  <script src="app.js?v=20261203-3" defer></script>
+  <script src="/i18n.js?v=20261203-5" defer></script>
+  <script src="app.js?v=20261203-5" defer></script>
   <script src="/token-ui.js?v=20261203-2" defer></script>
-  <script src="chat-ui.js?v=20261203-3" defer></script>
+  <script src="chat-ui.js?v=20261203-4" defer></script>
 </body>
 </html>

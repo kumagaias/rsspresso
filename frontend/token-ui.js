@@ -120,5 +120,6 @@
   fetch('/v1/auth/config').then(response => response.ok ? response.json() : {})
     .then(config => {
       if (config.emailTokenEnabled === true) { pending.hidden = true; wrapper.hidden = false; }
+      else if (config.enabled === true) { pending.hidden = true; document.getElementById('account-link').hidden = false; }
     }).catch(() => {});
 })();

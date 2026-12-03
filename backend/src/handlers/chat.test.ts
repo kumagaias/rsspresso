@@ -11,7 +11,7 @@ jest.mock('../lib/feed-discovery.js', () => ({ discoverFeeds: jest.fn() }));
 jest.mock('../lib/chat-ai.js', () => ({ createChatPlan: jest.fn() }));
 jest.mock('./discover.js', () => ({ handlePublicAddFeed: jest.fn() }));
 jest.mock('../lib/rateLimit.js', () => ({ consumeRateLimit: jest.fn() }));
-jest.mock('./chat-articles.js', () => ({ findChatArticles: jest.fn() }));
+jest.mock('./chat-articles.js', () => ({ ...jest.requireActual('./chat-articles.js'), findChatArticles: jest.fn() }));
 
 describe('chat discovery', () => {
   beforeEach(() => {
@@ -51,13 +51,14 @@ describe('chat discovery', () => {
   });
 
   it('returns articles instead of feed cards when the user asks for articles', async () => {
-    (createChatPlan as jest.Mock).mockResolvedValue({ intent: 'articles', topics: ['SRE'], websiteUrls: ['https://example.com/'] });
-    (discoverFeeds as jest.Mock).mockResolvedValue([{ valid: true, url: 'https://example.com/feed', title: 'SRE' }]);
+    (handleSearchCatalog as jest.Mock).mockResolvedValue({ feeds: [{ url: 'https://example.com/feed', title: 'SRE', topics: ['SRE'] }] });
     (findChatArticles as jest.Mock).mockResolvedValue([{ title: 'Incident review', url: 'https://example.com/post', source: 'SRE', published: 1 }]);
     const result = await handleChat('SRE の記事を10件', 'ja');
     expect(result.action).toBe('articles');
     expect(result.articles).toHaveLength(1);
     expect(result.feeds).toEqual([]);
+    expect(createChatPlan).not.toHaveBeenCalled();
+    expect(handleSearchCatalog).toHaveBeenCalledWith('SRE', undefined, 12);
   });
 
   it('looks for verified sources when a topic is absent from the catalog', async () => {

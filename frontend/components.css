@@ -85,6 +85,10 @@ button:active:not(:disabled),
 .token-result code { display: block; overflow-wrap: anywhere; padding: 0.8rem; background: var(--color-surface-muted); }
 .token-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; }
 
+.mcp-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.mcp-tabs button { padding: 0.5rem 0.9rem; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-ink); cursor: pointer; }
+.mcp-tabs button[aria-selected="true"] { background: var(--color-brand); color: var(--color-on-brand); }
+
 .hero-chat-container {
   display: flex;
   height: 470px;
@@ -159,6 +163,11 @@ button:active:not(:disabled),
 
 .hero-message.user .hero-message-avatar,
 .chat-message.user .chat-avatar {
+  width: auto;
+  min-width: 32px;
+  flex-basis: auto;
+  padding-inline: 0.3rem;
+  white-space: nowrap;
   background: var(--color-brand-soft);
   color: var(--color-ink);
 }

@@ -8,6 +8,7 @@ import json
 import shutil
 import subprocess
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 
@@ -18,10 +19,79 @@ def probe_duration(path: Path, ffprobe: str) -> float:
         capture_output=True,
         text=True,
     )
-    duration = float(json.loads(result.stdout)["format"]["duration"])
-    if duration <= 0:
-        raise ValueError(f"could not read a positive duration from {path}")
-    return duration
+    metadata = json.loads(result.stdout)
+    try:
+        duration = float(metadata["format"]["duration"])
+        if duration > 0:
+            return duration
+    except (KeyError, TypeError, ValueError):
+        pass
+
+    # MediaRecorder's WebM output commonly omits container duration metadata.
+    packet_result = subprocess.run(
+        [
+            ffprobe,
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "packet=pts_time,duration_time",
+            "-show_packets",
+            "-of",
+            "json",
+            str(path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    packets = json.loads(packet_result.stdout).get("packets", [])
+    timed_packets: list[tuple[float, float]] = []
+    for packet in packets:
+        try:
+            pts = float(packet["pts_time"])
+            packet_duration = float(packet.get("duration_time", "0"))
+            timed_packets.append((pts, max(packet_duration, 0.0)))
+        except (KeyError, TypeError, ValueError):
+            continue
+    if timed_packets:
+        last_pts, last_duration = max(timed_packets, key=lambda item: item[0])
+        if last_duration <= 0:
+            earlier_pts = [pts for pts, _ in timed_packets if pts < last_pts]
+            if earlier_pts:
+                last_duration = last_pts - max(earlier_pts)
+        if last_pts + last_duration > 0:
+            return last_pts + last_duration
+
+    counted = subprocess.run(
+        [
+            ffprobe,
+            "-v",
+            "error",
+            "-count_frames",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=avg_frame_rate,nb_read_frames",
+            "-of",
+            "json",
+            str(path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    streams = json.loads(counted.stdout).get("streams", [])
+    if streams:
+        frames = int(streams[0].get("nb_read_frames", "0"))
+        try:
+            rate = Fraction(streams[0].get("avg_frame_rate", "0/1"))
+        except (ValueError, ZeroDivisionError):
+            rate = Fraction(0, 1)
+        if frames > 0 and rate > 0:
+            return float(Fraction(frames, 1) / rate)
+    raise ValueError(f"could not read a positive duration from {path}")
 
 
 def video_filter(width: int, height: int, fps: int, duration: float | None = None) -> str:

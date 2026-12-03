@@ -4,6 +4,28 @@
 
 const API_BASE = '';
 
+const mcpTabs = [...document.querySelectorAll('[data-mcp-client]')];
+const mcpExamples = {
+  kiro: { path: '~/.kiro/settings/mcp.json', value: document.getElementById('kiro-config')?.textContent },
+  codex: { path: '~/.codex/config.toml', value: '[mcp_servers.rsspresso]\nurl = "https://api.rsspresso.kumagaias.com/mcp"\nbearer_token_env_var = "RSSPRESSO_API_TOKEN"' },
+  claude: { path: '.mcp.json', value: JSON.stringify({ mcpServers: { rsspresso: { type: 'http', url: 'https://api.rsspresso.kumagaias.com/mcp', headers: { Authorization: 'Bearer ${RSSPRESSO_API_TOKEN}' } } } }, null, 2) },
+};
+function selectMcpTab(tab) {
+  const example = mcpExamples[tab.dataset.mcpClient];
+  mcpTabs.forEach(item => { const selected = item === tab; item.setAttribute('aria-selected', String(selected)); item.tabIndex = selected ? 0 : -1; });
+  document.getElementById('kiro-config').textContent = example.value;
+  document.querySelector('#mcp-config-path code').textContent = example.path;
+}
+mcpTabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => selectMcpTab(tab));
+  tab.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    const next = mcpTabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + mcpTabs.length) % mcpTabs.length];
+    selectMcpTab(next); next.focus();
+  });
+});
+
 // Copy Kiro config to clipboard
 document.getElementById('copy-kiro')?.addEventListener('click', async () => {
   const config = document.getElementById('kiro-config').textContent;

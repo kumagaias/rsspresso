@@ -1,0 +1,20 @@
+{
+  "name": "rss-rescue-crew",
+  "version": "0.1.0",
+  "displayName": "RSS Rescue Crew",
+  "description": "Investigate unhealthy RSS feeds using the rsspresso catalog.",
+  "agents": ["agents/rss-rescue.json"],
+  "skills": ["skills/rss-rescue"],
+  "ui": {
+    "entry": "index.mjs",
+    "pages": [{ "route": "/apps/rss-rescue-crew", "label": "RSS Rescue", "icon": "Activity" }]
+  },
+  "permissions": {
+    "chatLaunch": {
+      "keyPrefix": "rss-rescue-crew-",
+      "agents": ["rss-rescue"],
+      "memoryModes": ["persistent"]
+    }
+  },
+  "tags": ["rss", "monitoring", "research"]
+}

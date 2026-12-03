@@ -4,7 +4,7 @@ import { createChatPlan } from '../lib/chat-ai.js';
 import { handlePublicAddFeed } from './discover.js';
 import { consumeRateLimit } from '../lib/rateLimit.js';
 import { chatMessage } from '../lib/chat-messages.js';
-import { findChatArticles } from './chat-articles.js';
+import { articleRequestTopic, findChatArticles, isArticleRequest } from './chat-articles.js';
 
 const MAX_FEEDS = 6;
 
@@ -25,8 +25,19 @@ export interface ChatResponse {
 
 export async function handleChat(
   message: string,
-  language: 'en' | 'ja'
+  language: 'en' | 'ja',
+  timeZone = 'UTC'
 ): Promise<ChatResponse> {
+  const articleTopic = articleRequestTopic(message);
+  if (isArticleRequest(message)) {
+    if (!articleTopic) return { response: chatMessage('articlesMissing', language), action: 'articles', feeds: [], topics: [], articles: [] };
+    const result = await handleSearchCatalog(articleTopic, undefined, 12);
+    const candidates: ChatResponse['feeds'] = result.feeds
+      .filter(feed => typeof feed.url === 'string')
+      .map(feed => ({ title: String(feed.title || ''), url: feed.url, description: String(feed.description || ''), topics: feed.topics, verified: true, saved: true }));
+    const articles = await findChatArticles(candidates, [articleTopic], 10, /今日|本日|\btoday\b/i.test(message) ? timeZone : undefined);
+    return { response: chatMessage(articles.length ? 'articlesFound' : 'articlesMissing', language), action: 'articles', feeds: [], topics: [articleTopic], articles };
+  }
   const directUrl = extractUrl(message);
   if (directUrl) {
     const feeds = await discoverAndVerify([directUrl], []);
@@ -42,7 +53,7 @@ export async function handleChat(
   const topics = plan.topics;
   if (plan.intent === 'articles') {
     const candidates = await discoverAndVerify(plan.websiteUrls, topics);
-    const articles = await findChatArticles(candidates);
+    const articles = await findChatArticles(candidates, topics);
     return { response: chatMessage(articles.length ? 'articlesFound' : 'articlesMissing', language), action: 'articles', feeds: [], topics, articles };
   }
   const feeds = new Map<string, ChatResponse['feeds'][number]>();

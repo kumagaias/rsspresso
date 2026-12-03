@@ -44,7 +44,7 @@ async function submitChat(event, chat) {
     const response = await fetch('/v1/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, language: activeChatLanguage }),
+      body: JSON.stringify({ message, language: activeChatLanguage, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(RsspressoI18n.t('unavailable', {}, activeChatLanguage));
@@ -71,7 +71,7 @@ function appendMessage(container, role, text, feeds = [], articles = []) {
   const avatar = document.createElement('div');
   avatar.className = container.id === 'chat-messages' ? 'chat-avatar' : 'hero-message-avatar';
   avatar.setAttribute('aria-hidden', 'true');
-  avatar.textContent = role === 'user' ? RsspressoI18n.t('you', {}, activeChatLanguage) : 'R';
+  avatar.textContent = role === 'user' ? RsspressoI18n.t('you') : 'R';
 
   const textBox = document.createElement('div');
   textBox.className = container.id === 'chat-messages' ? 'chat-message-text' : 'hero-message-text';

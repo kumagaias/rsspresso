@@ -1,0 +1,11 @@
+# Cognito email-code authentication
+
+The production sign-in flow remains disabled until the confidential-client flow has passed an end-to-end verification. `cognito_resources_enabled` creates the client and its read-only API role policy without switching user traffic; `cognito_login_enabled` activates the new flow. The legacy `email_token_enabled` must be false when the new flow is activated.
+
+Cognito currently requires `PASSWORD` alongside `EMAIL_OTP` in this pool. The app client has a secret that is not exposed to browsers; only the API's email-code broker may invoke it. The broker implements sign-up, confirmation, email OTP initiation and OTP response. It does not expose a password-authentication operation. The pool must not gain a public app client, which could bypass that restriction. API calls are rate-limited per IP, email identity and globally.
+
+The app client is created by a Terraform-managed CloudFormation stack. The stack exports only its client ID; the client secret stays in Cognito and is fetched at runtime using `DescribeUserPoolClient` scoped to this pool. The API derives a separate AES-256-GCM key from the client secret with HKDF-SHA256. Each token is encrypted with a fresh nonce and authenticated with its Cognito subject as associated data. Token hashes and lookup mappings continue to authenticate MCP calls; `/v1/keys` only reveals a token to its verified owner and returns `Cache-Control: no-store`.
+
+**Never replace, rotate or delete this Cognito client without a planned key migration.** Its secret is the encryption root: replacing or losing it makes previously encrypted tokens impossible to recover. The stack has Terraform `prevent_destroy`, a stack policy denying client replacement and deletion, and CloudFormation retain policies. Review every stack update and its policy. When rotating, preserve access to the old secret until all ciphertext has been re-encrypted and verified; do not print the secret or put it into Terraform state, Git or logs.
+
+When Cognito is activated, legacy email-derived user identities are rejected for MCP authentication. The user approved starting fresh; no old data is deleted automatically. Users must sign in, issue a new token, and update their MCP clients.

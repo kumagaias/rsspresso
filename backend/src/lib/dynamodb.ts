@@ -31,6 +31,7 @@ export interface UserProfile {
   apiKeyHash: string;
   apiKeyId?: string;
   apiKeyIssuedAt?: number;
+  encryptedApiKey?: string;
   createdAt: number;
   interests: string[];
   dailyQuota: {
@@ -190,7 +191,8 @@ export async function replaceUserApiKey(
   userId: string,
   apiKeyHash: string,
   apiKeyId: string,
-  issuedAt: number
+  issuedAt: number,
+  encryptedApiKey: string
 ): Promise<void> {
   const existing = await getUserProfile(userId);
   const transactItems: Array<Record<string, unknown>> = [];
@@ -207,12 +209,13 @@ export async function replaceUserApiKey(
       Update: {
         TableName: TABLE_NAME,
         Key: { PK: `USER#${userId}`, SK: 'PROFILE' },
-        UpdateExpression: 'SET #hash = :hash, #id = :id, #issued = :issued, #created = if_not_exists(#created, :created), #interests = if_not_exists(#interests, :interests), #quota = if_not_exists(#quota, :quota)',
+        UpdateExpression: 'SET #hash = :hash, #id = :id, #issued = :issued, #encrypted = :encrypted, #created = if_not_exists(#created, :created), #interests = if_not_exists(#interests, :interests), #quota = if_not_exists(#quota, :quota)',
         ConditionExpression: existing?.apiKeyId ? '#id = :previousId' : 'attribute_not_exists(#id)',
         ExpressionAttributeNames: {
           '#hash': 'apiKeyHash',
           '#id': 'apiKeyId',
           '#issued': 'apiKeyIssuedAt',
+          '#encrypted': 'encryptedApiKey',
           '#created': 'createdAt',
           '#interests': 'interests',
           '#quota': 'dailyQuota',
@@ -221,6 +224,7 @@ export async function replaceUserApiKey(
           ':hash': apiKeyHash,
           ':id': apiKeyId,
           ':issued': issuedAt,
+          ':encrypted': encryptedApiKey,
           ':created': existing?.createdAt || issuedAt,
           ':interests': existing?.interests || [],
           ':quota': existing?.dailyQuota || { discover: 0, submit: 0, lastReset: issuedAt },

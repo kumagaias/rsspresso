@@ -6,10 +6,15 @@ import { issueApiKeyForUser } from './lib/auth.js';
 import { HttpError } from './lib/http.js';
 import { handleChat } from './handlers/chat.js';
 import { emailRateIdentity, normalizeEmail, sendVerificationCode, verifyEmailAndIssue } from './lib/email-token.js';
+import { encryptUserToken } from './lib/token-vault.js';
+import { getUserProfile } from './lib/dynamodb.js';
+import { createHash, randomBytes } from 'node:crypto';
+import { startEmailSignIn, tokenEncryptionKey, verifyEmailSignIn } from './lib/cognito-broker.js';
 
 jest.mock('./lib/cognito.js', () => ({ requireCognitoUser: jest.fn(), publicCognitoConfig: jest.fn() }));
 jest.mock('./lib/rateLimit.js', () => ({ consumeRateLimit: jest.fn(), RateLimitStoreUnavailableError: class extends Error {} }));
 jest.mock('./lib/auth.js', () => ({ issueApiKeyForUser: jest.fn() }));
+jest.mock('./lib/cognito-broker.js', () => ({ tokenEncryptionKey: jest.fn(async () => process.env.TOKEN_ENCRYPTION_KEY), canonicalCognitoEmail: (value: string) => value, signUpWithEmail: jest.fn(), confirmEmailSignUp: jest.fn(), startEmailSignIn: jest.fn(), verifyEmailSignIn: jest.fn() }));
 jest.mock('./lib/dynamodb.js', () => ({ getUserProfile: jest.fn(), ApiKeyRotationConflictError: class extends Error {} }));
 jest.mock('./handlers/chat.js', () => ({ handleChat: jest.fn() }));
 jest.mock('./handlers/mcp.js', () => ({}));
@@ -28,7 +33,31 @@ const request = {
 } as APIGatewayProxyEventV2;
 
 describe('token issuance endpoint', () => {
-  beforeEach(() => jest.resetAllMocks());
+  beforeEach(() => { jest.resetAllMocks(); (tokenEncryptionKey as jest.Mock).mockImplementation(async () => process.env.TOKEN_ENCRYPTION_KEY); });
+
+  it('only reveals the authenticated owner token and marks the response no-store', async () => {
+    process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64url');
+    (requireCognitoUser as jest.Mock).mockResolvedValue('owner');
+    (consumeRateLimit as jest.Mock).mockResolvedValue({ allowed: true });
+    (getUserProfile as jest.Mock).mockResolvedValue({ apiKeyId: createHash('sha256').update('secret').digest('hex'), encryptedApiKey: encryptUserToken('secret', 'owner', process.env.TOKEN_ENCRYPTION_KEY) });
+    const response = await handler({ ...request, requestContext: { ...request.requestContext, http: { ...request.requestContext.http, method: 'GET' } } }) as { statusCode: number; body: string; headers: Record<string, string> };
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body).key).toBe('secret');
+    expect(response.headers['Cache-Control']).toBe('no-store');
+    expect(getUserProfile).toHaveBeenCalledWith('owner', true);
+    delete process.env.TOKEN_ENCRYPTION_KEY;
+  });
+
+  it('does not reveal ciphertext bound to a different account', async () => {
+    process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64url');
+    (requireCognitoUser as jest.Mock).mockResolvedValue('other-user');
+    (consumeRateLimit as jest.Mock).mockResolvedValue({ allowed: true });
+    (getUserProfile as jest.Mock).mockResolvedValue({ apiKeyId: 'id', encryptedApiKey: encryptUserToken('private', 'owner', process.env.TOKEN_ENCRYPTION_KEY) });
+    const response = await handler({ ...request, requestContext: { ...request.requestContext, http: { ...request.requestContext.http, method: 'GET' } } }) as { statusCode: number; body: string };
+    expect(response.statusCode).toBe(500);
+    expect(response.body).not.toContain('private');
+    delete process.env.TOKEN_ENCRYPTION_KEY;
+  });
 
   it('rejects unauthenticated requests before issuing a key', async () => {
     (requireCognitoUser as jest.Mock).mockRejectedValue(new HttpError('Sign-in required', 401));
@@ -48,6 +77,15 @@ describe('token issuance endpoint', () => {
 });
 
 describe('aggregate protection', () => {
+  it('rejects invalid user time zones before running chat', async () => {
+    const chatRequest = {
+      ...request, rawPath: '/v1/chat', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message: 'Today articles', timeZone: 'Not/AZone' }),
+    } as APIGatewayProxyEventV2;
+    const response = await handler(chatRequest) as { statusCode: number };
+    expect(response.statusCode).toBe(400);
+    expect(handleChat).not.toHaveBeenCalled();
+  });
   it('blocks chat before invoking AI when the shared limit is reached', async () => {
     (consumeRateLimit as jest.Mock).mockReset().mockResolvedValueOnce({ allowed: true })
       .mockResolvedValueOnce({ allowed: false, resetAt: Date.now() + 60000 });
@@ -59,6 +97,30 @@ describe('aggregate protection', () => {
     expect(response.statusCode).toBe(429);
     expect(consumeRateLimit).toHaveBeenLastCalledWith('chat_total', 'all', 1000, 3600000);
     expect(handleChat).not.toHaveBeenCalled();
+  });
+});
+
+describe('confidential Cognito email broker', () => {
+  beforeEach(() => { jest.resetAllMocks(); process.env.COGNITO_BROKER_ENABLED = 'true'; (normalizeEmail as jest.Mock).mockImplementation(value => value); (emailRateIdentity as jest.Mock).mockReturnValue('hash'); (consumeRateLimit as jest.Mock).mockResolvedValue({ allowed: true }); });
+  afterEach(() => { delete process.env.COGNITO_BROKER_ENABLED; });
+  const eventFor = (body: object) => ({ ...request, rawPath: '/v1/auth/email', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) as APIGatewayProxyEventV2;
+  it('rejects unsupported actions before invoking Cognito', async () => {
+    const response = await handler(eventFor({ action: 'password', email: 'reader@example.com' })) as { statusCode: number };
+    expect(response.statusCode).toBe(400);
+    expect(startEmailSignIn).not.toHaveBeenCalled();
+  });
+  it('requires a well-formed code and session before verifying', async () => {
+    const response = await handler(eventFor({ action: 'verify', email: 'reader@example.com', code: 'abc', session: 's' })) as { statusCode: number };
+    expect(response.statusCode).toBe(400);
+    expect(verifyEmailSignIn).not.toHaveBeenCalled();
+  });
+  it('applies all rate limits and returns a no-store email challenge', async () => {
+    (startEmailSignIn as jest.Mock).mockResolvedValue('opaque-session');
+    const response = await handler(eventFor({ action: 'begin', email: 'reader@example.com' })) as { statusCode: number; headers: Record<string, string>; body: string };
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['Cache-Control']).toBe('no-store');
+    expect(JSON.parse(response.body)).toEqual({ session: 'opaque-session' });
+    expect(consumeRateLimit).toHaveBeenCalledTimes(3);
   });
 });
 

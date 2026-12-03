@@ -1,6 +1,6 @@
 terraform {
   required_version = ">= 1.0"
-  
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -22,10 +22,10 @@ data "aws_caller_identity" "current" {}
 
 # DynamoDB Table
 resource "aws_dynamodb_table" "main" {
-  name           = "rsspresso-prd"
-  billing_mode   = "PAY_PER_REQUEST"
-  hash_key       = "PK"
-  range_key      = "SK"
+  name         = "rsspresso-prd"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "PK"
+  range_key    = "SK"
 
   attribute {
     name = "PK"
@@ -112,9 +112,9 @@ resource "aws_ecr_lifecycle_policy" "lambda" {
         rulePriority = 1
         description  = "Keep the three most recently pushed images"
         selection = {
-          tagStatus     = "any"
-          countType     = "imageCountMoreThan"
-          countNumber   = 3
+          tagStatus   = "any"
+          countType   = "imageCountMoreThan"
+          countNumber = 3
         }
         action = { type = "expire" }
       }
@@ -128,10 +128,10 @@ resource "aws_ecr_repository_policy" "lambda" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Sid    = "AllowLambdaToReadRsspressoImages"
-      Effect = "Allow"
+      Sid       = "AllowLambdaToReadRsspressoImages"
+      Effect    = "Allow"
       Principal = { Service = "lambda.amazonaws.com" }
-      Action = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"]
+      Action    = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"]
       Condition = {
         StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
         ArnLike = {
@@ -143,9 +143,9 @@ resource "aws_ecr_repository_policy" "lambda" {
 }
 
 data "aws_ecr_image" "lambda" {
-  count          = var.lambda_image_tag == "" ? 0 : 1
+  count           = var.lambda_image_tag == "" ? 0 : 1
   repository_name = aws_ecr_repository.lambda.name
-  image_tag      = var.lambda_image_tag
+  image_tag       = var.lambda_image_tag
 }
 
 locals {
@@ -227,27 +227,27 @@ resource "aws_iam_role_policy_attachment" "lambda_logs" {
 
 # Lambda Function
 resource "aws_lambda_function" "api" {
-  s3_bucket        = "rsspresso-lambda-prd-843925270284"
-  s3_key           = "lambda.zip"
-  function_name    = "rsspresso-api-prd"
-  role            = aws_iam_role.lambda_exec.arn
-  handler         = "dist/index.handler"
-  runtime         = "nodejs22.x"
-  timeout         = 30
-  memory_size     = 512
-  
+  s3_bucket     = "rsspresso-lambda-prd-843925270284"
+  s3_key        = "lambda.zip"
+  function_name = "rsspresso-api-prd"
+  role          = aws_iam_role.lambda_exec.arn
+  handler       = "dist/index.handler"
+  runtime       = "nodejs22.x"
+  timeout       = 30
+  memory_size   = 512
+
   # Reserved concurrency removed - minimum unreserved concurrency must be 10
 
   environment {
     variables = {
-      DYNAMODB_TABLE = aws_dynamodb_table.main.name
-      STAGE          = "prd"
-      BEDROCK_REGION = var.aws_region
-      BEDROCK_MODEL_ID = "apac.amazon.nova-micro-v1:0"
-      EMAIL_TOKEN_ENABLED = tostring(var.email_token_enabled)
-      COGNITO_USER_POOL_ID = aws_cognito_user_pool.rsspresso.id
-      COGNITO_CLIENT_ID = var.cognito_login_enabled ? aws_cognito_user_pool_client.web[0].id : ""
-      COGNITO_DOMAIN = var.cognito_login_enabled ? "https://${aws_cognito_user_pool_domain.rsspresso[0].domain}.auth.${var.aws_region}.amazoncognito.com" : ""
+      DYNAMODB_TABLE         = aws_dynamodb_table.main.name
+      STAGE                  = "prd"
+      BEDROCK_REGION         = var.aws_region
+      BEDROCK_MODEL_ID       = "apac.amazon.nova-micro-v1:0"
+      EMAIL_TOKEN_ENABLED    = tostring(var.email_token_enabled)
+      COGNITO_USER_POOL_ID   = aws_cognito_user_pool.rsspresso.id
+      COGNITO_CLIENT_ID      = var.cognito_login_enabled ? aws_cloudformation_stack.cognito_client[0].outputs["ClientId"] : ""
+      COGNITO_BROKER_ENABLED = tostring(var.cognito_login_enabled)
     }
   }
 
@@ -261,25 +261,25 @@ resource "aws_lambda_function" "api" {
 # PackageType cannot be changed in place. Keep the ZIP function for rollback
 # while Terraform creates the ECR-backed function under a new name.
 resource "aws_lambda_function" "api_ecr" {
-  count            = var.lambda_image_tag == "" ? 0 : 1
-  function_name    = "rsspresso-api-ecr-prd"
-  role             = aws_iam_role.lambda_exec.arn
-  package_type     = "Image"
-  image_uri        = "${aws_ecr_repository.lambda.repository_url}@${data.aws_ecr_image.lambda[0].image_digest}"
-  timeout          = 30
-  memory_size      = 512
-  architectures    = ["x86_64"]
+  count         = var.lambda_image_tag == "" ? 0 : 1
+  function_name = "rsspresso-api-ecr-prd"
+  role          = aws_iam_role.lambda_exec.arn
+  package_type  = "Image"
+  image_uri     = "${aws_ecr_repository.lambda.repository_url}@${data.aws_ecr_image.lambda[0].image_digest}"
+  timeout       = 30
+  memory_size   = 512
+  architectures = ["x86_64"]
 
   environment {
     variables = {
-      DYNAMODB_TABLE   = aws_dynamodb_table.main.name
-      STAGE            = "prd"
-      BEDROCK_REGION   = var.aws_region
-      BEDROCK_MODEL_ID = "apac.amazon.nova-micro-v1:0"
-      EMAIL_TOKEN_ENABLED = tostring(var.email_token_enabled)
-      COGNITO_USER_POOL_ID = aws_cognito_user_pool.rsspresso.id
-      COGNITO_CLIENT_ID = var.cognito_login_enabled ? aws_cognito_user_pool_client.web[0].id : ""
-      COGNITO_DOMAIN = var.cognito_login_enabled ? "https://${aws_cognito_user_pool_domain.rsspresso[0].domain}.auth.${var.aws_region}.amazoncognito.com" : ""
+      DYNAMODB_TABLE         = aws_dynamodb_table.main.name
+      STAGE                  = "prd"
+      BEDROCK_REGION         = var.aws_region
+      BEDROCK_MODEL_ID       = "apac.amazon.nova-micro-v1:0"
+      EMAIL_TOKEN_ENABLED    = tostring(var.email_token_enabled)
+      COGNITO_USER_POOL_ID   = aws_cognito_user_pool.rsspresso.id
+      COGNITO_CLIENT_ID      = var.cognito_login_enabled ? aws_cloudformation_stack.cognito_client[0].outputs["ClientId"] : ""
+      COGNITO_BROKER_ENABLED = tostring(var.cognito_login_enabled)
     }
   }
 

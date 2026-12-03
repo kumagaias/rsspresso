@@ -25,4 +25,12 @@ describe('API token authentication', () => {
     await expect(authenticate('legacy-or-invalid-token')).resolves.toBeNull();
     expect(getUserProfile).not.toHaveBeenCalled();
   });
+
+  it('rejects legacy email identities once Cognito is enabled', async () => {
+    process.env.COGNITO_BROKER_ENABLED = 'true';
+    (getItem as jest.Mock).mockResolvedValue({ userId: `email-${'a'.repeat(64)}` });
+    await expect(authenticate('legacy-token')).resolves.toBeNull();
+    expect(getUserProfile).not.toHaveBeenCalled();
+    delete process.env.COGNITO_BROKER_ENABLED;
+  });
 });

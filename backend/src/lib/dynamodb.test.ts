@@ -7,7 +7,7 @@ describe('API key rotation transaction', () => {
     const send = jest.spyOn(docClient, 'send') as jest.Mock;
     send.mockResolvedValueOnce({ Item: { apiKeyId: 'old', createdAt: 1, interests: ['rss'], dailyQuota: { discover: 2, submit: 1, lastReset: 1 } } });
     send.mockResolvedValueOnce({});
-    await replaceUserApiKey('user', 'hash', 'new', 123);
+    await replaceUserApiKey('user', 'hash', 'new', 123, 'ciphertext');
     const transaction = send.mock.calls[1][0].input.TransactItems;
     expect(transaction[0].Delete.Key.PK).toBe('APIKEY#old');
     expect(transaction[1].Update.ConditionExpression).toBe('#id = :previousId');
@@ -18,7 +18,7 @@ describe('API key rotation transaction', () => {
   it('requires no existing key for first issuance', async () => {
     const send = jest.spyOn(docClient, 'send') as jest.Mock;
     send.mockResolvedValueOnce({}).mockResolvedValueOnce({});
-    await replaceUserApiKey('user', 'hash', 'new', 123);
+    await replaceUserApiKey('user', 'hash', 'new', 123, 'ciphertext');
     expect(send.mock.calls[1][0].input.TransactItems[0].Update.ConditionExpression).toBe('attribute_not_exists(#id)');
   });
 });

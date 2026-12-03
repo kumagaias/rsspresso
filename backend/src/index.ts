@@ -1,4 +1,5 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
+import { createHash } from 'node:crypto';
 import { issueApiKeyForUser } from './lib/auth.js';
 import {
   consumeRateLimit,
@@ -21,6 +22,8 @@ import { ChatAiUnavailableError } from './lib/chat-ai.js';
 import { publicCognitoConfig, requireCognitoUser } from './lib/cognito.js';
 import { ApiKeyRotationConflictError, getUserProfile } from './lib/dynamodb.js';
 import { emailRateIdentity, InvalidEmailCodeError, normalizeEmail, sendVerificationCode, verifyEmailAndIssue } from './lib/email-token.js';
+import { decryptUserToken } from './lib/token-vault.js';
+import { tokenEncryptionKey, canonicalCognitoEmail, signUpWithEmail, confirmEmailSignUp, resendEmailSignUp, startEmailSignIn, verifyEmailSignIn } from './lib/cognito-broker.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -54,15 +57,44 @@ export async function handler(
       }, { 'Cache-Control': 'no-store' });
     }
 
+    if (path === '/v1/auth/email' && method === 'POST') {
+      if (process.env.COGNITO_BROKER_ENABLED !== 'true') throw new HttpError('Not found', 404);
+      const body = parseJsonBody(event, 4096);
+      assertAllowedKeys(body, ['action', 'email', 'code', 'session']);
+      const normalizedEmail = normalizeEmail(body.email);
+      if (!normalizedEmail) throw new HttpError('Invalid request', 400);
+      const email = canonicalCognitoEmail(normalizedEmail);
+      const action = requiredString(body.action, 16);
+      if (!['signup', 'confirm', 'resend', 'begin', 'verify'].includes(action)) throw new HttpError('Invalid request', 400);
+      assertAllowedKeys(body, action === 'verify' ? ['action', 'email', 'code', 'session'] : action === 'confirm' ? ['action', 'email', 'code'] : ['action', 'email']);
+      const needsCode = action === 'confirm' || action === 'verify';
+      const code = needsCode ? requiredString(body.code, 8) : '';
+      if (needsCode && !/^\d{6,8}$/.test(code)) throw new HttpError('Invalid request', 400);
+      const session = action === 'verify' ? requiredString(body.session, 2048) : '';
+      await applyRateLimit(event, `cognito_${action}_ip`, needsCode ? 20 : 10);
+      await applyScopedRateLimit(`cognito_${action}_total`, 'all', needsCode ? 300 : 100);
+      await applyScopedRateLimit(`cognito_${action}_email`, emailRateIdentity(email), needsCode ? 10 : 3);
+      if (action === 'signup') { await signUpWithEmail(email); return jsonResponse(event, 202, { ok: true }, { 'Cache-Control': 'no-store' }); }
+      if (action === 'confirm') { await confirmEmailSignUp(email, code); return jsonResponse(event, 200, { ok: true }, { 'Cache-Control': 'no-store' }); }
+      if (action === 'resend') { await resendEmailSignUp(email); return jsonResponse(event, 200, { ok: true }, { 'Cache-Control': 'no-store' }); }
+      if (action === 'begin') return jsonResponse(event, 200, { session: await startEmailSignIn(email) }, { 'Cache-Control': 'no-store' });
+      return jsonResponse(event, 200, await verifyEmailSignIn(email, code, session), { 'Cache-Control': 'no-store' });
+    }
+
     if (path === '/v1/keys' && (method === 'GET' || method === 'POST')) {
       if (process.env.EMAIL_TOKEN_ENABLED === 'true') throw new HttpError('Not found', 404);
       const userId = await requireCognitoUser(event);
       if (method === 'GET') {
-        const profile = await getUserProfile(userId);
+        await applyRateLimit(event, 'keyread_ip', 60);
+        await applyScopedRateLimit('keyread_user', userId, 30);
+        const profile = await getUserProfile(userId, true);
+        const key = profile?.encryptedApiKey ? decryptUserToken(profile.encryptedApiKey, userId, await tokenEncryptionKey()) : null;
+        if (key && createHash('sha256').update(key).digest('hex') !== profile?.apiKeyId) throw new Error('Token record mismatch');
         return jsonResponse(event, 200, {
           hasKey: Boolean(profile?.apiKeyId),
           issuedAt: profile?.apiKeyIssuedAt || null,
-        });
+          key,
+        }, { 'Cache-Control': 'no-store' });
       }
 
       await applyRateLimit(event, 'keygen_ip', 10);
@@ -71,8 +103,8 @@ export async function handler(
       return jsonResponse(event, 201, {
         key: apiKey,
         issuedAt,
-        message: 'New token issued. The previous token has been revoked; this token will only be shown once.',
-      });
+        message: 'New token issued. The previous token has been revoked.',
+      }, { 'Cache-Control': 'no-store' });
     }
 
     if ((path === '/v1/token/email/request' || path === '/v1/token/email/verify') && method === 'POST') {
@@ -140,12 +172,14 @@ export async function handler(
 
     if (path === '/v1/chat' && method === 'POST') {
       const body = parseJsonBody(event, 4 * 1024);
-      assertAllowedKeys(body, ['message', 'language']);
+      assertAllowedKeys(body, ['message', 'language', 'timeZone']);
       const message = requiredString(body.message, 1000);
       const language = body.language === undefined ? inferLanguage(message) : languageValue(body.language);
+      const timeZone = body.timeZone === undefined ? 'UTC' : requiredString(body.timeZone, 64);
+      try { new Intl.DateTimeFormat('en', { timeZone }); } catch { throw new HttpError('Invalid time zone', 400); }
       await applyRateLimit(event, 'chat', 10);
       await applyScopedRateLimit('chat_total', 'all', 1000);
-      return jsonResponse(event, 200, await handleChat(message, language));
+      return jsonResponse(event, 200, await handleChat(message, language, timeZone));
     }
 
     if (path === '/v1/feeds' && method === 'POST') {

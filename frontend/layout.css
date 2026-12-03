@@ -86,7 +86,17 @@ nav a:hover {
 .hero-right .hero-chat-container {
   width: min(100%, 50rem);
   margin-inline: auto;
+  background: rgba(251, 250, 242, 0.88);
+  backdrop-filter: blur(8px);
   box-shadow: var(--shadow-card);
+}
+
+.hero-right .hero-chat-messages {
+  background: rgba(229, 240, 229, 0.78);
+}
+
+.hero-right .hero-chat-input {
+  background: rgba(251, 250, 242, 0.88);
 }
 
 .hero-title {

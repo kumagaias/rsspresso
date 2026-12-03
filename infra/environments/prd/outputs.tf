@@ -18,14 +18,9 @@ output "cognito_user_pool_id" {
   value       = aws_cognito_user_pool.rsspresso.id
 }
 
-output "cognito_domain" {
-  description = "Managed Cognito domain used for email sign-in"
-  value       = var.cognito_login_enabled ? "https://${aws_cognito_user_pool_domain.rsspresso[0].domain}.auth.${var.aws_region}.amazoncognito.com" : null
-}
-
 output "cognito_app_client_id" {
-  description = "Public OAuth client ID for email sign-in"
-  value       = var.cognito_login_enabled ? aws_cognito_user_pool_client.web[0].id : null
+  description = "Confidential Cognito client ID; the secret remains in Cognito"
+  value       = var.cognito_resources_enabled || var.cognito_login_enabled ? aws_cloudformation_stack.cognito_client[0].outputs["ClientId"] : null
 }
 
 output "cloudfront_domain" {
@@ -52,9 +47,9 @@ output "acm_certificate_validation" {
   description = "ACM Certificate DNS Validation Records (add these to kumagaias-com-infra)"
   value = {
     for dvo in aws_acm_certificate.main.domain_validation_options : dvo.domain_name => {
-      name   = dvo.resource_record_name
-      type   = dvo.resource_record_type
-      value  = dvo.resource_record_value
+      name  = dvo.resource_record_name
+      type  = dvo.resource_record_type
+      value = dvo.resource_record_value
     }
   }
 }

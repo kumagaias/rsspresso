@@ -73,7 +73,7 @@ def main() -> int:
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--resolution", default="1920x1080", help="Card size, WIDTHxHEIGHT")
     parser.add_argument("--intro-label", default="PRODUCT DEMO")
-    parser.add_argument("--outro-label", default="THANKS FOR WATCHING")
+    parser.add_argument("--outro-label", default="THANK YOU FOR WATCHING")
     parser.add_argument("--cta-label", default="Learn more")
     parser.add_argument("--footer-label", default="WEB DEMO")
     args = parser.parse_args()

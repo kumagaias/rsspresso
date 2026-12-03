@@ -1,7 +1,11 @@
 (() => {
   const messages = {
     en: {
-      discover: 'Discover', mcp: 'MCP', catalog: 'Catalog', language: 'Language',
+      home: 'Home', discover: 'Discover', mcp: 'MCP', catalog: 'Catalog', language: 'Language', account: 'My page',
+      accountTitle: 'Your rsspresso access', accountDescription: 'Sign in with an email code to manage your MCP token.', accountLoading: 'Checking sign-in…',
+      accountSignInHeading: 'Sign in to continue', accountSignInDescription: 'We will email you a one-time code.', accountEmail: 'Email address', accountSignIn: 'Send sign-in code', accountRegister: 'Create account', accountCode: 'Verification code', accountVerify: 'Verify code', accountResend: 'Resend code', accountBack: 'Use another email',
+      accountTokenHeading: 'MCP API token', accountManage: 'Manage your token', accountSignOut: 'Sign out', accountTokenWarning: 'Anyone holding this token can use your account. Keep it private.', accountIssueToken: 'Issue token', accountRotate: 'Replace token', accountNewTokenHeading: 'Your token', accountCopyTokenPrompt: 'You can view this token again after signing in.', accountCopyToken: 'Copy token', accountKiroHeading: 'Kiro MCP settings', accountCopyConfig: 'Copy Kiro config',
+      accountCodeSent: 'Check your email for the verification code.', accountSignupVerified: 'Account verified. A separate sign-in code has been sent.', accountConnected: 'Signed in.', accountNoToken: 'No token has been issued yet.', accountUnavailable: 'Could not complete the request. Please try again.', accountPending: 'Email sign-in is not available yet.', accountRotateConfirm: 'Replacing your token immediately revokes the previous one. Continue?', accountCopied: 'Copied.',
       heroTitle: 'Follow the sources worth keeping.', heroSubtitle: 'Find real RSS feeds, verify them, and add them to your reading index.',
       discoverFeeds: 'Discover feeds', browseCatalog: 'Browse the catalog', stillCaption: 'Independent publishing, one feed at a time.',
       findFeed: 'Find a feed', findFeedHint: 'Describe a topic or paste a website.', openChat: 'Open chat',
@@ -12,6 +16,7 @@
       flowAdd: 'Verified feeds are added to the shared catalog.', flowKeep: 'Track feed health and find sources that have moved.',
       connectTitle: 'Connect your MCP client', tokenPending: 'Email-based token issuance is being prepared. Existing tokens are currently unavailable.',
       connectHint: 'Use the endpoint and Bearer token with any MCP client that supports remote HTTP connections.', configTitle: 'Example MCP configuration', copy: 'Copy config', copied: 'Copied',
+      configTokenHint: 'Replace YOUR_API_TOKEN with your token. For Codex and Claude Code, set RSSPRESSO_API_TOKEN in the environment where the client starts.',
       catalogTitle: 'Feed catalog', catalogHint: 'A community-grown index of verified sources.', anyTopic: 'Any topic', allLanguages: 'All languages', english: 'English', japanese: 'Japanese',
       activeFeeds: 'Active feeds', inactiveFeeds: 'Inactive feeds', allStatuses: 'All statuses', active: 'Active', inactive: 'Inactive',
       previous: 'Previous', next: 'Next', page: 'Page {page}', pageTotal: 'Page {page} of about {pages} · {count} feeds', loadingCatalog: 'Loading catalog…', noFeeds: 'No feeds found on this page.',
@@ -33,7 +38,11 @@
       tokenInvalid: 'The code is invalid or expired. Check it or request another code.', tokenError: 'The request could not be completed. Please try again.', tokenRate: 'Too many requests. Please try again later.',
     },
     ja: {
-      discover: 'フィードを探す', mcp: 'MCP', catalog: 'カタログ', language: '言語',
+      home: 'ホーム', discover: 'フィードを探す', mcp: 'MCP', catalog: 'カタログ', language: '言語', account: 'マイページ',
+      accountTitle: 'rsspresso アカウント', accountDescription: 'メールの確認コードでログインし、MCP トークンを管理します。', accountLoading: 'ログイン状態を確認しています…',
+      accountSignInHeading: 'ログインして続ける', accountSignInDescription: '確認コードをメールで送ります。', accountEmail: 'メールアドレス', accountSignIn: 'ログインコードを送る', accountRegister: 'アカウントを作成', accountCode: '確認コード', accountVerify: 'コードを確認', accountResend: 'コードを再送', accountBack: '別のメールを使う',
+      accountTokenHeading: 'MCP API トークン', accountManage: 'トークンを管理', accountSignOut: 'ログアウト', accountTokenWarning: 'このトークンを持つ人はあなたのアカウントを利用できます。大切に管理してください。', accountIssueToken: 'トークンを発行', accountRotate: 'トークンを再発行', accountNewTokenHeading: 'あなたのトークン', accountCopyTokenPrompt: 'ログインすればトークンを再表示できます。', accountCopyToken: 'トークンをコピー', accountKiroHeading: 'Kiro MCP 設定', accountCopyConfig: 'Kiro 設定をコピー',
+      accountCodeSent: 'メールに届いた確認コードを入力してください。', accountSignupVerified: 'アカウントを確認しました。ログイン用の別のコードを送信しました。', accountConnected: 'ログインしています。', accountNoToken: 'トークンはまだ発行されていません。', accountUnavailable: '処理を完了できませんでした。時間をおいて再度お試しください。', accountPending: 'メールログインはまだ利用できません。', accountRotateConfirm: '再発行すると現在のトークンは無効になります。続けますか？', accountCopied: 'コピーしました。',
       heroTitle: '読み続けたい情報源を、見つけよう。', heroSubtitle: 'RSS フィードを探して検証し、あなたの読書リストへ。',
       discoverFeeds: 'フィードを探す', browseCatalog: 'カタログを見る', stillCaption: '一つひとつのフィードから、独立した発信を。',
       findFeed: 'フィードを探す', findFeedHint: 'トピックかウェブサイトを入力してください。', openChat: 'チャットを開く',
@@ -44,6 +53,7 @@
       flowAdd: '検証済みフィードを共有カタログに追加します。', flowKeep: 'フィードの状態を追跡し、移転先を探します。',
       connectTitle: 'MCP クライアントを接続', tokenPending: 'メールによるトークン発行を準備しています。現在、既存のトークンは利用できません。',
       connectHint: 'リモート HTTP に対応した MCP クライアントで、エンドポイントと Bearer トークンを設定してください。', configTitle: 'MCP 設定例', copy: '設定をコピー', copied: 'コピーしました',
+      configTokenHint: 'YOUR_API_TOKEN を発行したトークンに置き換えてください。Codex と Claude Code では、起動環境に RSSPRESSO_API_TOKEN を設定してください。',
       catalogTitle: 'フィードカタログ', catalogHint: '検証済みの情報源を集めた共有カタログ。', anyTopic: 'すべてのトピック', allLanguages: 'すべての言語', english: '英語', japanese: '日本語',
       activeFeeds: '稼働中', inactiveFeeds: '停止・不調', allStatuses: 'すべての状態', active: '稼働中', inactive: '停止・不調',
       previous: '前へ', next: '次へ', page: '{page} ページ', pageTotal: '約 {pages} ページ中 {page} ページ · 全 {count} 件', loadingCatalog: 'カタログを読み込んでいます…', noFeeds: 'このページにフィードはありません。',

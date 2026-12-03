@@ -23,3 +23,9 @@ variable "cognito_login_enabled" {
   type        = bool
   default     = false
 }
+
+variable "cognito_resources_enabled" {
+  description = "Provision the confidential Cognito client before switching production traffic."
+  type        = bool
+  default     = false
+}

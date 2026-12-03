@@ -5,16 +5,16 @@ resource "aws_cognito_user_pool" "rsspresso" {
   deletion_protection      = "ACTIVE"
   user_pool_tier           = "ESSENTIALS"
 
-  # AWS currently rejects EMAIL_OTP alone. Login remains disabled until this
-  # can be changed to the requested email-only policy.
+  # Cognito currently requires PASSWORD here. The confidential client is only
+  # reachable through the server broker, which accepts email OTP challenges.
   sign_in_policy {
     allowed_first_auth_factors = ["EMAIL_OTP", "PASSWORD"]
   }
 
   email_configuration {
-    email_sending_account  = "DEVELOPER"
-    from_email_address     = "rsspresso <noreply@kumagaias.com>"
-    source_arn             = "arn:aws:ses:${var.aws_region}:${data.aws_caller_identity.current.account_id}:identity/kumagaias.com"
+    email_sending_account = "DEVELOPER"
+    from_email_address    = "rsspresso <noreply@rsspresso.kumagaias.com>"
+    source_arn            = "arn:aws:ses:${var.aws_region}:${data.aws_caller_identity.current.account_id}:identity/rsspresso.kumagaias.com"
   }
 
   username_configuration {
@@ -28,43 +28,54 @@ resource "aws_cognito_user_pool" "rsspresso" {
   }
 }
 
-resource "aws_cognito_user_pool_domain" "rsspresso" {
-  count        = var.cognito_login_enabled ? 1 : 0
-  domain       = "rsspresso-prd-843925270284"
-  user_pool_id = aws_cognito_user_pool.rsspresso.id
-  managed_login_version = 2
-}
-
-resource "aws_cognito_user_pool_client" "web" {
-  count        = var.cognito_login_enabled ? 1 : 0
+# The stack exports only the client ID. Its secret stays in Cognito.
+resource "aws_cloudformation_stack" "cognito_client" {
+  count = var.cognito_resources_enabled || var.cognito_login_enabled ? 1 : 0
+  name  = "rsspresso-cognito-client-prd"
   lifecycle {
+    prevent_destroy = true
     precondition {
-      condition     = !contains(aws_cognito_user_pool.rsspresso.sign_in_policy[0].allowed_first_auth_factors, "PASSWORD")
-      error_message = "Configure and verify email-only Cognito authentication before enabling login."
+      condition     = !var.cognito_login_enabled || !var.email_token_enabled
+      error_message = "Disable legacy email-token issuance when enabling Cognito sign-in."
     }
   }
-  name         = "rsspresso-web-prd"
-  user_pool_id = aws_cognito_user_pool.rsspresso.id
+  policy_body = jsonencode({
+    Statement = [
+      { Effect = "Allow", Action = "Update:*", Principal = "*", Resource = "*" },
+      { Effect = "Deny", Action = ["Update:Replace", "Update:Delete"], Principal = "*", Resource = "LogicalResourceId/Client" }
+    ]
+  })
+  template_body = jsonencode({
+    AWSTemplateFormatVersion = "2010-09-09"
+    Resources = {
+      Client = {
+        Type                = "AWS::Cognito::UserPoolClient"
+        DeletionPolicy      = "Retain"
+        UpdateReplacePolicy = "Retain"
+        Properties = {
+          UserPoolId                 = aws_cognito_user_pool.rsspresso.id
+          ClientName                 = "rsspresso-private-prd"
+          GenerateSecret             = true
+          ExplicitAuthFlows          = ["ALLOW_USER_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
+          PreventUserExistenceErrors = "ENABLED"
+          EnableTokenRevocation      = true
+          AccessTokenValidity        = 1
+          IdTokenValidity            = 1
+          RefreshTokenValidity       = 30
+          TokenValidityUnits         = { AccessToken = "hours", IdToken = "hours", RefreshToken = "days" }
+        }
+      }
+    }
+    Outputs = { ClientId = { Value = { Ref = "Client" } } }
+  })
+}
 
-  generate_secret                      = false
-  supported_identity_providers         = ["COGNITO"]
-  explicit_auth_flows                  = ["ALLOW_USER_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
-  allowed_oauth_flows_user_pool_client = true
-  allowed_oauth_flows                  = ["code"]
-  allowed_oauth_scopes                 = ["openid", "email", "profile"]
-  callback_urls                       = ["https://rsspresso.kumagaias.com/account.html"]
-  logout_urls                         = ["https://rsspresso.kumagaias.com/"]
-
-  access_token_validity  = 1
-  id_token_validity      = 1
-  refresh_token_validity = 30
-  token_validity_units {
-    access_token  = "hours"
-    id_token      = "hours"
-    refresh_token = "days"
-  }
-
-  enable_token_revocation        = true
-  prevent_user_existence_errors  = "ENABLED"
-
+resource "aws_iam_role_policy" "cognito_broker" {
+  count = var.cognito_resources_enabled || var.cognito_login_enabled ? 1 : 0
+  name  = "rsspresso-cognito-client-read"
+  role  = aws_iam_role.lambda_exec.id
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = ["cognito-idp:DescribeUserPoolClient"], Resource = aws_cognito_user_pool.rsspresso.arn }]
+  })
 }
