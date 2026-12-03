@@ -50,6 +50,7 @@ test('returning to sign-in clears the previous challenge and Cognito session', a
   };
   runInNewContext(readFileSync(join(process.cwd(), '../frontend/account.js'), 'utf8'), scope);
   await new Promise(resolve => setImmediate(resolve));
+  expect(element('account-status').textContent).toBe('');
   magic.challengeId = 'old-challenge'; cognito.session = 'old-session'; cognito.username = 'reader@example.org';
   element('account-back').handlers.click();
   expect(magic.challengeId).toBe('');

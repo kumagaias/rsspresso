@@ -86,8 +86,8 @@
             <a href="/#setup" data-i18n="accountOtherClientsLink">View Codex and Claude Code instructions</a>
             <h4 data-i18n="cliSetupTitle">Add from the CLI</h4>
             <p data-i18n="cliTokenHint">Set RSSPRESSO_API_TOKEN in the environment where the client runs. Keep your token out of shell history and shared project files.</p>
-            <p data-i18n="cliKiroHint">Kiro: save the Kiro configuration above as a private file, then import it:</p>
-            <div class="terminal-command"><span aria-hidden="true" class="terminal-prompt">$</span><pre><code>kiro-cli mcp import --file /path/to/rsspresso-mcp.json global</code></pre><button type="button" class="terminal-copy" data-i18n="cliCopy">Copy</button></div>
+            <p data-i18n="cliKiroHint">Kiro: import the configuration directly (macOS/Linux):</p>
+            <div class="terminal-command"><span aria-hidden="true" class="terminal-prompt">$</span><pre><code>kiro-cli mcp import --file &lt;(printf '%s' '{"mcpServers":{"rsspresso":{"url":"https://api.rsspresso.kumagaias.com/mcp","headers":{"Authorization":"Bearer ${RSSPRESSO_API_TOKEN}"}}}}') global</code></pre><button type="button" class="terminal-copy" data-i18n="cliCopy">Copy</button></div>
             <p>Codex:</p>
             <div class="terminal-command"><span aria-hidden="true" class="terminal-prompt">$</span><pre><code>codex mcp add rsspresso --url https://api.rsspresso.kumagaias.com/mcp --bearer-token-env-var RSSPRESSO_API_TOKEN</code></pre><button type="button" class="terminal-copy" data-i18n="cliCopy">Copy</button></div>
             <p data-i18n="cliClaudeHint">Claude Code: the command stores the expanded token in your user configuration.</p>
@@ -103,10 +103,10 @@
       <p>© 2026 rsspresso. MIT License.</p>
     </div>
   </footer>
-  <script src="/i18n.js?v=20261203-17" defer></script>
+  <script src="/i18n.js?v=20261204-cli2" defer></script>
   <script src="/cognito-email.js?v=20261203-6" defer></script>
   <script src="/magic-email.js?v=20261203-17" defer></script>
-  <script src="/account.js?v=20261203-17" defer></script>
+  <script src="/account.js?v=20261204-cli2" defer></script>
   <script src="/terminal-copy.js?v=20261203-15" defer></script>
 </body>
 </html>

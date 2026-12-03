@@ -67,7 +67,7 @@ describe('chat discovery', () => {
     (createChatPlan as jest.Mock).mockResolvedValue({ intent: 'articles', topics: ['SRE'], websiteUrls: [], reply: '' });
     const result = await handleChat('SRE エンジニアが読む記事', 'ja');
     expect(result.articles).toHaveLength(1);
-    expect(handleSearchCatalog).toHaveBeenLastCalledWith('SRE', undefined, 12);
+    expect(handleSearchCatalog).toHaveBeenLastCalledWith('SRE', undefined, 100);
   });
 
   it('discovers, validates and saves suggested sources when article search is empty', async () => {
@@ -79,6 +79,29 @@ describe('chat discovery', () => {
     expect(handlePublicAddFeed).toHaveBeenCalledWith('https://example.com/feed', ['design']);
     expect(handlePublicAddFeed).toHaveBeenCalledTimes(1);
     expect(result.articles).toHaveLength(1);
+  });
+
+  it('asks for sources again when the first article plan has no sites', async () => {
+    (handleSearchCatalog as jest.Mock).mockResolvedValue({ feeds: [] });
+    (findChatArticles as jest.Mock).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ title: 'Travel', url: 'https://example.com/post', source: 'Travel', published: 1 }]);
+    (createChatPlan as jest.Mock)
+      .mockResolvedValueOnce({ intent: 'articles', topics: ['travel'], websiteUrls: [], reply: '' })
+      .mockResolvedValueOnce({ intent: 'discover', topics: ['travel'], websiteUrls: ['https://example.com/'], reply: '' });
+    (discoverFeeds as jest.Mock).mockResolvedValue([{ valid: true, url: 'https://example.com/feed', title: 'Travel' }]);
+    const result = await handleChat('旅行の記事を', 'ja');
+    expect(createChatPlan).toHaveBeenCalledTimes(2);
+    expect(handlePublicAddFeed).toHaveBeenCalledWith('https://example.com/feed', ['travel']);
+    expect(result.articles).toHaveLength(1);
+  });
+
+  it('reports actual stages during an article search and discovery', async () => {
+    (handleSearchCatalog as jest.Mock).mockResolvedValue({ feeds: [] });
+    (findChatArticles as jest.Mock).mockResolvedValue([]);
+    (createChatPlan as jest.Mock).mockResolvedValue({ intent: 'articles', topics: ['travel'], websiteUrls: ['https://example.com/'], reply: '' });
+    (discoverFeeds as jest.Mock).mockResolvedValue([{ valid: true, url: 'https://example.com/feed', title: 'Travel' }]);
+    const progress = jest.fn().mockResolvedValue(undefined);
+    await handleChat('旅行の記事を', 'ja', 'UTC', progress);
+    expect(progress.mock.calls.map(call => call[0])).toEqual(['catalog', 'articles', 'interpret', 'discover', 'validate', 'articles']);
   });
 
   it('looks for verified sources when a topic is absent from the catalog', async () => {

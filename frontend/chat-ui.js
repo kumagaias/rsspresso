@@ -39,12 +39,25 @@ async function submitChat(event, chat) {
   const sendButton = chat.form.querySelector('button[type="submit"]');
   if (sendButton) sendButton.disabled = true;
   const typing = appendTyping(chat.messages);
+  const progressId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+  let polling = false;
+  const progressTimer = setInterval(async () => {
+    if (polling) return;
+    polling = true;
+    try {
+      const response = await fetch(`/v1/chat/progress?id=${progressId}`, { cache: 'no-store' });
+      const data = response.ok ? await response.json() : {};
+      const keys = { catalog: 'progressCatalog', interpret: 'progressInterpret', discover: 'progressDiscover', validate: 'progressValidate', articles: 'progressArticles' };
+      if (keys[data.stage]) typing.querySelector('.typing').textContent = RsspressoI18n.t(keys[data.stage], {}, activeChatLanguage);
+    } catch { /* Progress is optional; the chat request continues. */ }
+    finally { polling = false; }
+  }, 2000);
 
   try {
     const response = await fetch('/v1/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, language: activeChatLanguage, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }),
+      body: JSON.stringify({ message, language: activeChatLanguage, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', progressId }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(RsspressoI18n.t('unavailable', {}, activeChatLanguage));
@@ -55,6 +68,7 @@ async function submitChat(event, chat) {
     typing.remove();
     appendMessage(chat.messages, 'assistant', RsspressoI18n.t('unavailable', {}, activeChatLanguage));
   } finally {
+    clearInterval(progressTimer);
     chat.input.disabled = false;
     if (sendButton) sendButton.disabled = false;
     chat.input.focus();

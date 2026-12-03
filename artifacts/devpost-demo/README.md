@@ -1,18 +1,24 @@
 # RSSpresso Devpost demo assets
 
-`rsspresso-demo.mp4` is the reviewed local demo video. It runs for 175 seconds and uses H.264 video at 1920×1080/30 fps with AAC audio.
+## Current cut
 
-- `title.png`: four-second RSSpresso opening card.
-- `thank-you.png`: four-second “THANK YOU FOR WATCHING” closing card.
-- `kiro-workflow.png`: optional static card for the refreshed cut, placed after the title. It summarizes the project's requirements, design, tasks, and steering/hooks from `.kiro/`.
-- `aws-architecture.png`: optional second-to-last card. It uses official AWS service icons and labels the diagram as the project design, not a claim about deployed infrastructure.
-- `aws-icons/`: the official AWS SVG icons used by the architecture card; source package from the [AWS Architecture Icons page](https://aws.amazon.com/architecture/icons/).
-- `run-mcp-demo.sh`: a one-shot Codex MCP call for the English `news` catalog. It requires `RSSPRESSO_API_TOKEN` to be set in the shell, uses a temporary config override, runs in Codex's read-only sandbox, and never prints or saves the token.
-- `narration.txt`: English narration script, updated to match the captured UI.
-- `narration-en.aiff`: English voiceover synthesized locally with macOS Samantha TTS (165.1 seconds, beginning after the title card).
-- `rsspresso-demo.mp4`: final MP4 with the website capture, title, voiceover, and closing card.
-- `web-demo-video` is installed at `~/.codex/skills/web-demo-video/` for future website demo recordings.
+`rsspresso-demo-v2.mp4` is the reviewed current cut. It runs for 80.366 seconds at 1920×1080/30 fps with H.264 video and AAC audio.
 
-The video shows the homepage and catalog, MCP setup examples, and the public README's Kiro specs section. The first browser recording is limited to its reviewed 59-second homepage/catalog portion; the MCP tab recording has a blank email field. The README recording was normalized to 30 fps before assembly.
+The sequence is a four-second title card, a Kiro workflow slide, the recovery animation, a trimmed live chat capture, an illustrative MCP CLI animation, an AWS architecture slide, and a four-second thank-you card. English narration was generated locally with macOS Samantha TTS; it starts after the title card.
 
-The MP4 above is the previous cut. The refreshed capture requested for the live chat, terminal MCP test, and RSS recovery storyline is still pending a safe local browser and credential setup. No video was uploaded or published; the user will handle YouTube upload.
+- `narration-v2.txt` and `narration-v2.aiff`: English narration and local TTS audio. The narration is 72.46 seconds; the assembler delays it by four seconds.
+- `recovery-flow-demo.mp4`: animated recovery flow based on `backend/src/handlers/health.ts`. The domain is a placeholder and no live recovery request is shown.
+- `render_recovery_animation.py`: source for the recovery animation.
+- `mcp-cli-demo.mp4` and `render_cli_animation.py`: moving CLI illustration. The public MCP initialize handshake was verified separately; the video does not show an authenticated search result or a token.
+- `run-mcp-demo.sh`: optional one-shot, read-only Codex MCP catalog query. It requires `RSSPRESSO_API_TOKEN` in the shell, uses an ephemeral config override, and does not print or save the token. The authenticated query was not run for this video.
+- `kiro-workflow.png`: summarizes the project's `.kiro/` requirements, design, tasks, steering files, and hooks.
+- `aws-architecture.png`: proposed design from the repository, not a deployment claim. It uses official AWS icons from `aws-icons/`, sourced from the [AWS Architecture Icons page](https://aws.amazon.com/architecture/icons/).
+- `title.png` and `thank-you.png`: opening and closing cards.
+
+The live chat scene shows English DevOps feed results and their index status. The cards display “Added to index”; the UI does not distinguish records that were already present from records saved during discovery, so the video makes no claim about which happened. The captured clip was trimmed to begin at 19.5 seconds, removing the blank chat screen before the query while keeping the search and result display.
+
+The YouTube upload is for the user to handle.
+
+## Previous cut
+
+`rsspresso-demo.mp4` is the earlier 175-second cut. The `web-demo-video` skill is installed at `~/.codex/skills/web-demo-video/` for future recordings.

@@ -5,6 +5,7 @@ import { handlePublicAddFeed } from './discover.js';
 import { consumeRateLimit } from '../lib/rateLimit.js';
 import { chatMessage } from '../lib/chat-messages.js';
 import { articleRequestTopic, findChatArticles, isArticleRequest } from './chat-articles.js';
+import type { ChatStage } from '../lib/chat-progress.js';
 
 const MAX_FEEDS = 6;
 
@@ -26,31 +27,40 @@ export interface ChatResponse {
 export async function handleChat(
   message: string,
   language: 'en' | 'ja',
-  timeZone = 'UTC'
+  timeZone = 'UTC',
+  progress: (stage: ChatStage) => Promise<void> = async () => {}
 ): Promise<ChatResponse> {
   const articleTopic = articleRequestTopic(message);
   if (isArticleRequest(message)) {
     if (!articleTopic) return { response: chatMessage('articlesMissing', language), action: 'articles', feeds: [], topics: [], articles: [] };
+    await progress('catalog');
     const result = await handleSearchCatalog(articleTopic, undefined, 12);
     const candidates: ChatResponse['feeds'] = result.feeds
       .filter(feed => typeof feed.url === 'string')
       .map(feed => ({ title: String(feed.title || ''), url: feed.url, description: String(feed.description || ''), topics: feed.topics, verified: true, saved: true }));
     const today = /今日|本日|\btoday\b/i.test(message) ? timeZone : undefined;
+    await progress('articles');
     let articles = await findChatArticles(candidates, [articleTopic], 10, today);
     let topics = [articleTopic];
     if (!articles.length) {
       try {
+        await progress('interpret');
         const plan = await createChatPlan(message, language);
         const alternative = plan.topics.find(topic => topic.toLowerCase() !== articleTopic.toLowerCase());
         if (alternative) {
-          const fallback = await handleSearchCatalog(alternative, undefined, 12);
+          const fallback = await handleSearchCatalog(alternative, undefined, 100);
           const feeds = fallback.feeds.filter(feed => typeof feed.url === 'string')
+            .sort((a, b) => Number(String(b.title).toLocaleLowerCase().includes(alternative.toLocaleLowerCase())) - Number(String(a.title).toLocaleLowerCase().includes(alternative.toLocaleLowerCase())))
             .map(feed => ({ title: String(feed.title || ''), url: feed.url, description: String(feed.description || ''), topics: feed.topics, verified: true, saved: true }));
           articles = await findChatArticles(feeds, [alternative], 10, today);
           topics = [alternative];
         }
-        if (!articles.length && plan.websiteUrls.length) {
-          const discovered = await discoverAndVerify(plan.websiteUrls, topics);
+        if (!articles.length) {
+          await progress('discover');
+          const discovered = plan.websiteUrls.length
+            ? await discoverAndVerify(plan.websiteUrls, topics, progress)
+            : await suggestTopicFeeds(topics[0], language, progress);
+          await progress('articles');
           articles = await findChatArticles(discovered, [articleTopic, ...plan.topics], 10, today);
         }
       } catch {
@@ -61,7 +71,8 @@ export async function handleChat(
   }
   const directUrl = extractUrl(message);
   if (directUrl) {
-    const feeds = await discoverAndVerify([directUrl], []);
+    await progress('discover');
+    const feeds = await discoverAndVerify([directUrl], [], progress);
     return {
       response: chatMessage(feeds.length ? 'directFound' : 'directMissing', language),
       action: 'discover',
@@ -70,13 +81,16 @@ export async function handleChat(
     };
   }
 
+  await progress('interpret');
   const plan = await createChatPlan(message, language);
   if (plan.intent === 'articles' && /\b(?:rss|atom|feeds?)\b/i.test(message) && !isArticleRequest(message) && plan.topics.length) {
     plan.intent = 'search';
   }
   const topics = plan.topics;
   if (plan.intent === 'articles') {
-    const candidates = await discoverAndVerify(plan.websiteUrls, topics);
+    await progress('discover');
+    const candidates = await discoverAndVerify(plan.websiteUrls, topics, progress);
+    await progress('articles');
     const articles = await findChatArticles(candidates, topics);
     return { response: chatMessage(articles.length ? 'articlesFound' : 'articlesMissing', language), action: 'articles', feeds: [], topics, articles };
   }
@@ -84,6 +98,7 @@ export async function handleChat(
   let foundOutsideCatalog = false;
 
   if (plan.intent === 'search') {
+    await progress('catalog');
     const catalogResults = await Promise.allSettled(
       topics.slice(0, 3).map(topic => handleSearchCatalog(topic, language, 5))
     );
@@ -103,7 +118,8 @@ export async function handleChat(
     }
     if (feeds.size === 0 && topics.length) {
       try {
-        const suggestions = await suggestTopicFeeds(topics[0], language);
+        await progress('discover');
+        const suggestions = await suggestTopicFeeds(topics[0], language, progress);
         foundOutsideCatalog = suggestions.length > 0;
         for (const feed of suggestions) feeds.set(feed.url, feed);
       } catch {
@@ -113,7 +129,8 @@ export async function handleChat(
   }
 
   if (plan.intent === 'discover') {
-    const discovered = await discoverAndVerify(plan.websiteUrls, topics);
+    await progress('discover');
+    const discovered = await discoverAndVerify(plan.websiteUrls, topics, progress);
     for (const feed of discovered) {
       if (feeds.size >= MAX_FEEDS) break;
       feeds.set(feed.url, feed);
@@ -134,14 +151,15 @@ export async function handleChat(
   return { response, action: plan.intent, feeds: [...feeds.values()], topics };
 }
 
-export async function suggestTopicFeeds(topic: string, language: 'en' | 'ja'): Promise<ChatResponse['feeds']> {
-  const plan = await createChatPlan(`Discover new RSS feeds about this topic: ${topic}`, language);
-  return discoverAndVerify(plan.websiteUrls, [topic]);
+export async function suggestTopicFeeds(topic: string, language: 'en' | 'ja', progress: (stage: ChatStage) => Promise<void> = async () => {}): Promise<ChatResponse['feeds']> {
+  const plan = await createChatPlan(`Suggest up to four established publisher website homepages about ${topic}, so their RSS feeds can be verified. Put the homepage URLs in websiteUrls.`, language);
+  return discoverAndVerify(plan.websiteUrls, [topic], progress);
 }
 
 async function discoverAndVerify(
   websiteUrls: string[],
-  topics: string[]
+  topics: string[],
+  progress: (stage: ChatStage) => Promise<void> = async () => {}
 ): Promise<ChatResponse['feeds']> {
   const results = await Promise.allSettled(websiteUrls.slice(0, 4).map(url => discoverFeeds(url)));
   const candidates = new Map<string, DiscoveredFeed>();
@@ -151,6 +169,7 @@ async function discoverAndVerify(
       if (feed.valid && feed.url && candidates.size < MAX_FEEDS) candidates.set(feed.url, feed);
     }
   }
+  if (candidates.size) await progress('validate');
   return Promise.all([...candidates.values()].map(async feed => {
       let saved = false;
       try {

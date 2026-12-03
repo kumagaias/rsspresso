@@ -8,6 +8,7 @@ test('recognizes article requests without a model', () => {
   expect(articleRequestTopic('rss sre 記事を')).toBe('sre');
   expect(articleRequestTopic('sre 向けの記事を')).toBe('sre');
   expect(articleRequestTopic('Show recent Kubernetes articles')).toBe('Kubernetes');
+  expect(articleRequestTopic('薬についての記事を')).toBe('薬');
   expect(articleRequestTopic('Find SRE feeds')).toBeNull();
 });
 
@@ -41,4 +42,13 @@ test('limits today requests to the user time zone and excludes undated items', a
   const articles = await findChatArticles(feeds, ['SRE'], 10, 'Asia/Tokyo');
   expect(articles.map(article => article.url)).toEqual(['https://example.org/today']);
   jest.useRealTimers();
+});
+
+test('matches a single Japanese topic without treating unrelated articles as matches', async () => {
+  (fetchFeed as jest.Mock).mockResolvedValue({ title: 'Health news', items: [
+    { title: '新しい薬の安全情報', link: 'https://example.org/drug', published: 20 },
+    { title: '健康習慣について', link: 'https://example.org/other', published: 30 },
+  ] });
+  const feeds = [{ title: 'Health news', url: 'https://example.org/feed', description: '', topics: [], verified: true, saved: true }];
+  expect((await findChatArticles(feeds, ['薬'])).map(article => article.url)).toEqual(['https://example.org/drug']);
 });

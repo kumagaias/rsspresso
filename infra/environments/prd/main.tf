@@ -267,7 +267,7 @@ resource "aws_lambda_function" "api_ecr" {
   role          = aws_iam_role.lambda_exec.arn
   package_type  = "Image"
   image_uri     = "${aws_ecr_repository.lambda.repository_url}@${data.aws_ecr_image.lambda[0].image_digest}"
-  timeout       = 30
+  timeout       = 60
   memory_size   = 512
   architectures = ["x86_64"]
 

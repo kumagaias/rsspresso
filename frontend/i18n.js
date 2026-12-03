@@ -3,7 +3,7 @@
     en: {
       accountInvalidProof: 'The sign-in code or link is invalid or expired. Check it or request a new one.',
       cliCopy: 'Copy', cliCopied: 'Copied', cliCopyFailed: 'Copy failed',
-      manualConfigTitle: 'Edit settings manually', cliSetupTitle: 'Add from the CLI', cliTokenHint: 'Set RSSPRESSO_API_TOKEN in the environment where the client runs. Keep your token out of shell history and shared project files.', cliKiroHint: 'Kiro: save the Kiro configuration as a private file, then import it:', cliClaudeHint: 'Claude Code: the command stores the expanded token in your user configuration.',
+      manualConfigTitle: 'Edit settings manually', cliSetupTitle: 'Add from the CLI', cliTokenHint: 'Set RSSPRESSO_API_TOKEN in the environment where the client runs. Keep your token out of shell history and shared project files.', cliKiroHint: 'Kiro: import the configuration directly (macOS/Linux). Approve the environment variable if Kiro asks:', cliClaudeHint: 'Claude Code: the command stores the expanded token in your user configuration.',
       home: 'Home', discover: 'Discover', mcp: 'MCP', catalog: 'Catalog', language: 'Language', account: 'My page',
       accountTitle: 'Your rsspresso access', accountDescription: 'Sign in with an email code to manage your MCP token.', accountLoading: 'Checking sign-in…',
       accountSignInHeading: 'Sign in to continue', accountSignInDescription: 'We will email you a one-time code.', accountEmail: 'Email address', accountSignIn: 'Send sign-in code', accountRegister: 'Create account', accountCode: 'Verification code', accountVerify: 'Verify code', accountResend: 'Resend code', accountBack: 'Use another email',
@@ -28,6 +28,7 @@
       chatIntro: 'Describe a topic or paste a publisher’s website. rsspresso checks real RSS and Atom feeds before adding them to the index.',
       assistant: 'rsspresso assistant', powered: 'Powered by Amazon Bedrock', browseExisting: 'Browse existing feeds',
       chatPlaceholder: 'A topic, publisher, or website URL', chatFootnote: '10 AI requests per hour. Validated feeds are added to the index automatically.',
+      progressCatalog: 'Searching the catalog…', progressInterpret: 'Understanding your request…', progressDiscover: 'Looking for sources…', progressValidate: 'Checking and registering feeds…', progressArticles: 'Checking recent articles…',
       checking: 'Searching for feeds and articles and checking sources…', unavailable: 'The assistant is unavailable. Please try again.',
       added: 'Added to index', addFailed: 'Could not add to index', you: 'You',
       filterTopic: 'Filter by topic', filterLanguage: 'Filter by language', filterStatus: 'Filter by status',
@@ -43,7 +44,7 @@
     ja: {
       accountInvalidProof: 'ログインコードまたはリンクが無効か、有効期限切れです。確認するか、新しいものをリクエストしてください。',
       cliCopy: 'コピー', cliCopied: 'コピー済み', cliCopyFailed: '失敗しました',
-      manualConfigTitle: '設定ファイルを手動で編集する場合', cliSetupTitle: 'CLI から追加', cliTokenHint: 'クライアントを起動する環境に RSSPRESSO_API_TOKEN を設定してください。トークンをシェル履歴や共有ファイルに残さないでください。', cliKiroHint: 'Kiro: Kiro 設定を非公開のファイルに保存し、次のコマンドで取り込みます。', cliClaudeHint: 'Claude Code: コマンドは展開したトークンをユーザー設定に保存します。',
+      manualConfigTitle: '設定ファイルを手動で編集する場合', cliSetupTitle: 'CLI から追加', cliTokenHint: 'クライアントを起動する環境に RSSPRESSO_API_TOKEN を設定してください。トークンをシェル履歴や共有ファイルに残さないでください。', cliKiroHint: 'Kiro: 設定を直接取り込みます（macOS / Linux）。環境変数の承認を求められたら許可してください。', cliClaudeHint: 'Claude Code: コマンドは展開したトークンをユーザー設定に保存します。',
       home: 'ホーム', discover: 'フィードを探す', mcp: 'MCP', catalog: 'カタログ', language: '言語', account: 'マイページ',
       accountTitle: 'rsspresso アカウント', accountDescription: 'メールの確認コードでログインし、MCP トークンを管理します。', accountLoading: 'ログイン状態を確認しています…',
       accountSignInHeading: 'ログインして続ける', accountSignInDescription: '確認コードをメールで送ります。', accountEmail: 'メールアドレス', accountSignIn: 'ログインコードを送る', accountRegister: 'アカウントを作成', accountCode: '確認コード', accountVerify: 'コードを確認', accountResend: 'コードを再送', accountBack: '別のメールを使う',
@@ -68,6 +69,7 @@
       chatIntro: 'トピックかサイトの URL を入力してください。RSS や Atom を確認してからカタログに追加します。',
       assistant: 'rsspresso アシスタント', powered: 'Amazon Bedrock を使用', browseExisting: '登録済みフィードを見る',
       chatPlaceholder: 'トピック、発信者、ウェブサイトの URL', chatFootnote: 'AI へのリクエストは 1 時間に 10 回まで。検証済みフィードは自動で追加されます。',
+      progressCatalog: 'カタログを検索しています…', progressInterpret: 'リクエストを解釈しています…', progressDiscover: '情報源を探しています…', progressValidate: 'フィードを検証・登録しています…', progressArticles: '最近の記事を確認しています…',
       checking: 'フィードや記事を探し、情報源を確認しています…', unavailable: 'アシスタントを利用できません。時間をおいて再度お試しください。',
       added: 'カタログに登録済み', addFailed: '登録できませんでした', you: 'あなた',
       filterTopic: 'トピックで絞り込む', filterLanguage: '言語で絞り込む', filterStatus: '状態で絞り込む',

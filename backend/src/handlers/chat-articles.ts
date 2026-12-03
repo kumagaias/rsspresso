@@ -13,7 +13,7 @@ export function articleRequestTopic(message: string): string | null {
     .replace(/\b(?:rss|atom|feeds?|articles?|posts?|news|latest|recent|today|about|for|find|show|me|read|the|and|top)\b/gi, ' ')
     .replace(/(?:今日|最新|最近|読むべき|読みたい|ください|教えて|探して|見せて|について|に関する|関連する|関連|向け|記事|ニュース|一覧|\d+\s*件|[のをがはにとで、。！？?！])/g, ' ')
     .replace(/\s+/g, ' ').trim();
-  return cleaned.length >= 2 && cleaned.length <= 80 ? cleaned : null;
+  return cleaned.length <= 80 && (cleaned.length >= 2 || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(cleaned)) ? cleaned : null;
 }
 
 /** Fetch recent article metadata from the verified sources; never scrape article pages. */
@@ -23,7 +23,7 @@ export async function findChatArticles(feeds: ChatResponse['feeds'], topics: str
   const terms = topics.flatMap(topic => {
     const term = topic.trim().toLocaleLowerCase();
     if (term === 'sre') return ['sre', 'site reliability', 'サイト信頼性'];
-    return term.length >= 2 ? [term] : [];
+    return term.length >= 2 || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(term) ? [term] : [];
   });
   const dateFormatter = todayInTimeZone ? new Intl.DateTimeFormat('en-CA', { timeZone: todayInTimeZone, year: 'numeric', month: '2-digit', day: '2-digit' }) : null;
   const today = dateFormatter?.format(Date.now());

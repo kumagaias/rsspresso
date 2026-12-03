@@ -1,0 +1,11 @@
+Kiro's requirements, design, and task files kept the work traceable. Steering files and hooks supplied project rules as implementation changed.
+
+RSSpresso tries five recovery strategies when a feed breaks. It retries the original URL, searches from the publisher's root, and checks common feed paths. If those fail, it switches between the www and bare host, then HTTP and HTTPS. Every candidate is parsed before it can be saved. A successful match records the recovered URL and strategy. If nothing validates, the feed stays marked as failing. This animation follows the backend handler with a placeholder domain; it is not a live recovery.
+
+The live chat returns English DevOps feeds, including Kubernetes Blog. Each card shows a feed URL, topic tags, and index status.
+
+This animated terminal scene illustrates an MCP catalog request. The public initialize handshake was verified separately; the token and authenticated result are not shown.
+
+The final architecture card uses official AWS icons and matches the repository's proposed design. It does not claim these services are deployed.
+
+Keep the sources worth keeping. Thank you.

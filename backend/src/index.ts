@@ -14,6 +14,7 @@ import {
   preflightResponse,
 } from './lib/http.js';
 import { handleChat } from './handlers/chat.js';
+import { readChatProgress, saveChatProgress, validProgressId } from './lib/chat-progress.js';
 import { handleMcp } from './handlers/mcp.js';
 import { FeedInputError, handlePublicAddFeed } from './handlers/discover.js';
 import { handleCatalogAPI, handleGraveyardAPI } from './handlers/catalog.js';
@@ -199,16 +200,29 @@ export async function handler(
       return jsonResponse(event, 200, result, { 'Cache-Control': 'public, max-age=600' });
     }
 
+    if (path === '/v1/chat/progress' && method === 'GET') {
+      const id = event.queryStringParameters?.id;
+      if (!validProgressId(id)) throw new HttpError('Invalid progress ID', 400);
+      await applyRateLimit(event, 'chat_progress', 400);
+      const stage = await readChatProgress(id);
+      return jsonResponse(event, 200, { stage }, { 'Cache-Control': 'no-store' });
+    }
+
     if (path === '/v1/chat' && method === 'POST') {
       const body = parseJsonBody(event, 4 * 1024);
-      assertAllowedKeys(body, ['message', 'language', 'timeZone']);
+      assertAllowedKeys(body, ['message', 'language', 'timeZone', 'progressId']);
+      if (body.progressId !== undefined && !validProgressId(body.progressId)) throw new HttpError('Invalid progress ID', 400);
+      const progressId = body.progressId as string | undefined;
       const message = requiredString(body.message, 1000);
       const language = body.language === undefined ? inferLanguage(message) : languageValue(body.language);
       const timeZone = body.timeZone === undefined ? 'UTC' : requiredString(body.timeZone, 64);
       try { new Intl.DateTimeFormat('en', { timeZone }); } catch { throw new HttpError('Invalid time zone', 400); }
       await applyRateLimit(event, 'chat', 10);
       await applyScopedRateLimit('chat_total', 'all', 1000);
-      return jsonResponse(event, 200, await handleChat(message, language, timeZone));
+      const report = async (stage: Parameters<typeof saveChatProgress>[1]) => {
+        if (progressId) await saveChatProgress(progressId, stage).catch(() => {});
+      };
+      return jsonResponse(event, 200, await handleChat(message, language, timeZone, report));
     }
 
     if (path === '/v1/feeds' && method === 'POST') {

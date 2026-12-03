@@ -20,7 +20,7 @@
   let expiresAt = 0;
   let statusKey = 'accountLoading';
 
-  function setStatus(key) { statusKey = key; status.textContent = t(key); }
+  function setStatus(key) { statusKey = key; status.textContent = key ? t(key) : ''; }
   function resetToLogin() {
     accessToken = ''; expiresAt = 0; existing = false;
     stage = '';
@@ -103,7 +103,7 @@
     catch { setStatus('accountUnavailable'); }
     finally { issueButton.disabled = false; }
   });
-  byId('sign-out').addEventListener('click', () => { resetToLogin(); setStatus('accountSignInDescription'); });
+  byId('sign-out').addEventListener('click', () => { resetToLogin(); setStatus(''); });
   byId('copy-token').addEventListener('click', () => navigator.clipboard.writeText(token.textContent).then(() => setStatus('accountCopied')).catch(() => setStatus('accountUnavailable')));
   byId('copy-account-config').addEventListener('click', () => navigator.clipboard.writeText(byId('account-kiro-config').textContent).then(() => setStatus('accountCopied')).catch(() => setStatus('accountUnavailable')));
   document.addEventListener('rsspresso:language', () => {
@@ -117,7 +117,7 @@
       cognito = new CognitoEmailAuth();
       magic = new MagicEmailAuth();
       magicEnabled = config.magicLoginEnabled === true;
-      resetToLogin(); setStatus('accountSignInDescription');
+      resetToLogin(); setStatus('');
       if (link && magicEnabled) {
         magic.challengeId = link[1];
         setStatus('accountLoading');
