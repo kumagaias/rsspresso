@@ -8,6 +8,10 @@
   scrollbar-color: var(--color-border) var(--color-canvas);
 }
 
+.catalog-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.75rem 1.5rem; }
+.catalog-ready { margin: 0; color: #a33d30; font-size: 0.9rem; font-weight: 700; }
+.catalog-ready::before { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.55rem; border-radius: 50%; background: currentColor; vertical-align: 0.1em; }
+
 input,
 select,
 textarea {

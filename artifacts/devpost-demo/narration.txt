@@ -1,19 +1,17 @@
-Welcome to RSSpresso. RSS feeds give AI agents a simple way to follow independent sources, but feeds can move or stop responding. RSSpresso is a remote Model Context Protocol server with a public web catalog, built to help compatible clients discover feeds and track their health.
+Welcome to RSSpresso. RSS feeds help people and AI agents follow independent sources, but feeds can move or stop responding. RSSpresso brings discovery, feed checks, and client access together through a remote Model Context Protocol server and a public web catalog.
 
-The catalog is a shared index of verified sources. Visitors can filter by topic, language, and status. Each entry shows a publisher and its feed URL, so people can inspect a source before relying on it. At the time of this recording, the catalog contains more than one thousand feeds, and the total changes as the index grows.
+The catalog is a shared index of verified sources. Visitors can filter by topic, language, and status. Each entry names the publisher and links to its feed, so people can inspect a source before relying on it. At the time of this recording, the index contains more than one thousand feeds, and that total changes as it grows.
 
-Discovery starts with a topic or website address. The service checks for real RSS or Atom feeds before adding a source. Visitors can browse the catalog without creating an account.
+Discovery starts with a topic or website address. RSSpresso checks the site for real RSS or Atom feeds before adding a source. The catalog remains open to browse without an account, so people can explore first and connect a client later.
 
-To connect an MCP client over remote HTTP, use the endpoint and client configuration shown here. The page includes setup examples for Kiro, Codex, and Claude Code. Each client needs a bearer token. The sample uses a placeholder, so this demo does not expose a credential.
+The MCP page shows how to connect a remote client. Kiro, Codex, and Claude Code all use the same RSSpresso endpoint, with a configuration example for each. The sample displays a placeholder token. For Kiro, place the endpoint and bearer token in the client settings. For Codex and Claude Code, provide the token through the environment variable shown on the page. This keeps a private credential out of source files and public examples.
 
-The MCP server provides tools for feed discovery and validation, catalog search, subscriptions, digests, and health checks. Kiro and other compatible clients can access those tools through the same endpoint.
+The page labels each configuration format and client file, then lets visitors copy an example. These details matter when a team uses more than one coding assistant. A shared endpoint and separate local credentials let each client connect without putting a secret in the repository.
 
-RSSpresso tracks feed health over time. When an address stops working, its resurrection flow tries five recovery paths: retry the original URL, discover feeds from the site root, check common feed paths, add or remove the www prefix, and switch between HTTP and HTTPS.
+Once connected, clients can use RSSpresso's tools for feed discovery and validation, catalog search, subscriptions, digests, and health checks. The endpoint gives each compatible client the same capabilities. When a feed changes or becomes unavailable, the health tools help clients review its status and look for a usable source.
 
-Recovery cannot guarantee success. When the service finds a replacement, it reports the working URL. When it does not, it reports that outcome instead of claiming a feed was restored.
+The public repository documents the project and its development workflow. Under the Kiro Usage section, the README points to requirements, design, and task specifications in the .kiro/specs directory. Requirements describe expected behavior. Design explains the system's components. Tasks break implementation into manageable work. Several core planning files are available in English and Japanese, keeping requirements, design, and implementation steps clear to a wider team.
 
-The implementation combines a TypeScript service on AWS Lambda with a static web frontend and a DynamoDB-backed catalog. The public repository includes the source, deployment configuration, and an MIT license.
+The service is written in TypeScript and runs on AWS Lambda, with a static web frontend and a DynamoDB-backed catalog. The repository includes deployment configuration and an MIT license.
 
-Kiro guided development through a spec-driven workflow. The repository's root .kiro directory contains requirements, design, and implementation tasks. These documents define the service scope, explain how the components fit together, and guide the work.
-
-Together, the catalog and MCP server make RSS sources easier to find, validate, and monitor. This is RSSpresso: an espresso shot for feeds worth keeping. Thank you for watching.
+Together, RSSpresso makes it easier to discover feeds, connect a coding agent, and keep sources worth following. Thank you for watching.

@@ -54,7 +54,7 @@ Create a concise, truthful video that shows the actual website in use. Aim for t
     --limit-seconds 175
   ```
 
-  Pass multiple capture paths in playback order; the assembler combines them with the cards and narration in one render. Optionally pass one `--capture-seconds` cap per recording to select only the useful portion of longer captures. Browser-produced WebM files may omit container duration metadata. The assembler reads the final video packet timestamp and duration, then falls back to counted frames if needed.
+  Pass multiple capture paths in playback order; the assembler combines them with the cards and narration in one render. Optionally pass one `--capture-seconds` cap per recording to select only the useful portion of longer captures. Narration starts after the opening card by default; adjust with `--voiceover-delay-seconds`. Browser-produced WebM files may omit container duration metadata. The assembler reads the final video packet timestamp and duration, then falls back to counted frames if needed.
   It defaults to the `veryfast` H.264 preset for responsive local rendering; pass `--preset fast` or `--preset medium` for a slower quality/speed tradeoff. Use `--pad-color 0xF9F6ED` to match a light page background around a wide browser capture.
 
 - Review the completed video from beginning to end when practical. At minimum, inspect the opening, closing, representative interaction points, total duration, and audio. Check that the UI is legible, narration matches the visible action, and no private information or misleading claims appear. Fix issues and reassemble before presenting the result.

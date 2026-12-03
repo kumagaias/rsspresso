@@ -6,6 +6,7 @@ jest.mock('../lib/feed-discovery.js', () => ({ fetchFeed: jest.fn() }));
 test('recognizes article requests without a model', () => {
   expect(articleRequestTopic('今日読むべき SRE の記事を10件')).toBe('SRE');
   expect(articleRequestTopic('rss sre 記事を')).toBe('sre');
+  expect(articleRequestTopic('sre 向けの記事を')).toBe('sre');
   expect(articleRequestTopic('Show recent Kubernetes articles')).toBe('Kubernetes');
   expect(articleRequestTopic('Find SRE feeds')).toBeNull();
 });

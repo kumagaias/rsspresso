@@ -50,6 +50,18 @@ let catalogPage = 0;
 let catalogNext;
 let catalogRequest = 0;
 let catalogCount;
+let catalogActiveTotal;
+
+function showCatalogReady() {
+  const label = document.getElementById('catalog-ready');
+  if (!Number.isInteger(catalogActiveTotal)) return;
+  label.textContent = RsspressoI18n.t('catalogReady', { count: new Intl.NumberFormat(RsspressoI18n.language).format(catalogActiveTotal) });
+  label.hidden = false;
+}
+fetch(`${API_BASE}/v1/catalog/count?status=active`).then(response => response.ok ? response.json() : null).then(data => {
+  if (Number.isInteger(data?.count)) { catalogActiveTotal = data.count; showCatalogReady(); }
+}).catch(() => {});
+document.addEventListener('rsspresso:language', showCatalogReady);
 
 function showCatalogPage() {
   document.getElementById('catalog-page').textContent = Number.isInteger(catalogCount)

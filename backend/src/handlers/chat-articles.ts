@@ -11,7 +11,7 @@ export function articleRequestTopic(message: string): string | null {
   if (!isArticleRequest(message)) return null;
   const cleaned = message.replace(/https?:\/\/\S+/gi, ' ')
     .replace(/\b(?:rss|atom|feeds?|articles?|posts?|news|latest|recent|today|about|for|find|show|me|read|the|and|top)\b/gi, ' ')
-    .replace(/(?:今日|最新|最近|読むべき|読みたい|ください|教えて|探して|見せて|について|に関する|関連する|関連|記事|ニュース|一覧|\d+\s*件|[のをがはにとで、。！？?！])/g, ' ')
+    .replace(/(?:今日|最新|最近|読むべき|読みたい|ください|教えて|探して|見せて|について|に関する|関連する|関連|向け|記事|ニュース|一覧|\d+\s*件|[のをがはにとで、。！？?！])/g, ' ')
     .replace(/\s+/g, ' ').trim();
   return cleaned.length >= 2 && cleaned.length <= 80 ? cleaned : null;
 }

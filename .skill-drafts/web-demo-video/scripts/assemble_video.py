@@ -139,6 +139,11 @@ def main() -> int:
     parser.add_argument("--limit-seconds", type=float, default=175)
     parser.add_argument("--intro-seconds", type=float, default=4)
     parser.add_argument("--outro-seconds", type=float, default=4)
+    parser.add_argument(
+        "--voiceover-delay-seconds",
+        type=float,
+        help="Narration start delay (defaults to the intro card duration)",
+    )
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)
     parser.add_argument("--fps", type=int, default=30)
@@ -164,6 +169,13 @@ def main() -> int:
         parser.error("output path must differ from every input path")
     if min(args.limit_seconds, args.intro_seconds, args.outro_seconds) <= 0 or args.fps <= 0:
         parser.error("duration and frame-rate values must be positive")
+    voiceover_delay = (
+        args.intro_seconds
+        if args.voiceover_delay_seconds is None
+        else args.voiceover_delay_seconds
+    )
+    if voiceover_delay < 0:
+        parser.error("voiceover delay cannot be negative")
     if args.width < 320 or args.height < 180 or args.width % 2 or args.height % 2:
         parser.error("output dimensions must be even and at least 320×180")
     if args.limit_seconds <= args.intro_seconds + args.outro_seconds:
@@ -189,9 +201,10 @@ def main() -> int:
     available_capture = args.limit_seconds - args.intro_seconds - args.outro_seconds
     main_duration = min(capture_duration, available_capture)
     total_duration = args.intro_seconds + main_duration + args.outro_seconds
-    if voice_duration > total_duration:
+    if voiceover_delay + voice_duration > total_duration:
         parser.error(
-            f"voiceover is {voice_duration:.1f}s, longer than the {total_duration:.1f}s video; "
+            f"delayed voiceover ends at {voiceover_delay + voice_duration:.1f}s, "
+            f"after the {total_duration:.1f}s video; "
             "shorten the narration or increase the limit"
         )
     if capture_duration > main_duration:
@@ -223,7 +236,8 @@ def main() -> int:
         [
             f"[{outro_index}:v]{video_filter(args.width, args.height, args.fps, pad_color=args.pad_color)}[outro]",
             f"[intro]{''.join(screen_labels)}[outro]concat=n={len(screen_labels) + 2}:v=1:a=0[video]",
-            f"[{audio_index}:a]aresample=48000,apad,atrim=duration={total_duration:.3f}[audio]",
+            f"[{audio_index}:a]aresample=48000,adelay={round(voiceover_delay * 1000)}:all=1,"
+            f"apad,atrim=duration={total_duration:.3f}[audio]",
         ]
     )
     filter_graph = ";".join(filters)
@@ -232,23 +246,39 @@ def main() -> int:
         "-hide_banner",
         "-loglevel",
         "error",
+        "-filter_complex_threads",
+        "1",
+        "-progress",
+        "pipe:2",
+        "-stats_period",
+        "10",
         "-loop",
         "1",
         "-framerate",
         str(args.fps),
         "-t",
         f"{args.intro_seconds:.3f}",
+        "-thread_queue_size",
+        "1024",
         "-i",
         str(args.intro),
-        *[item for capture in args.capture for item in ("-i", str(capture))],
+        *[
+            item
+            for capture in args.capture
+            for item in ("-thread_queue_size", "1024", "-i", str(capture))
+        ],
         "-loop",
         "1",
         "-framerate",
         str(args.fps),
         "-t",
         f"{args.outro_seconds:.3f}",
+        "-thread_queue_size",
+        "1024",
         "-i",
         str(args.outro),
+        "-thread_queue_size",
+        "1024",
         "-i",
         str(args.voiceover),
         "-filter_complex",

@@ -1,26 +1,14 @@
 # RSSpresso Devpost demo assets
 
-These assets are prepared for an English demo of about 2:46, including four-second static title and thank-you cards.
+`rsspresso-demo.mp4` is the reviewed local demo video. It runs for 175 seconds and uses H.264 video at 1920×1080/30 fps with AAC audio.
 
-- `title.png`: RSSpresso title card.
-- `thank-you.png`: closing card with “THANK YOU FOR WATCHING”.
-- `narration.txt`: English narration script.
-- `narration-en.aiff`: locally synthesized English narration (165.2 seconds).
+- `title.png`: four-second RSSpresso opening card.
+- `thank-you.png`: four-second “THANK YOU FOR WATCHING” closing card.
+- `narration.txt`: English narration script, updated to match the captured UI.
+- `narration-en.aiff`: English voiceover synthesized locally with macOS Samantha TTS (165.1 seconds, beginning after the title card).
+- `rsspresso-demo.mp4`: final MP4 with the website capture, title, voiceover, and closing card.
+- `web-demo-video` is installed at `~/.codex/skills/web-demo-video/` for future website demo recordings.
 
-The final MP4 is not included yet. QuickTime and Screenshot controls are blocked by organization policy, and the command-line screen recorder did not start. The skill's browser tab capture helper passed a two-second check and recorded only the selected RSSpresso tab. Chrome's WebM omits container duration metadata; the assembler reads the final packet timestamp and duration. A 158-second trial capture is available in the temporary directory and shows the homepage and catalog filters. To assemble a revised recording with MCP setup and repository views:
+The video shows the homepage and catalog, MCP setup examples, and the public README's Kiro specs section. The first browser recording is limited to its reviewed 59-second homepage/catalog portion; the MCP tab recording has a blank email field. The README recording was normalized to 30 fps before assembly.
 
-```sh
-python3 ~/.codex/skills/web-demo-video/scripts/capture_tab.py \
-  --seconds 158 --output /tmp/rsspresso-demo.webm
-# Open the printed localhost URL, select only the RSSpresso tab, and let it stop.
-
-python3 ~/.codex/skills/web-demo-video/scripts/assemble_video.py \
-  --capture /tmp/rsspresso-demo.webm \
-  --intro artifacts/devpost-demo/title.png \
-  --outro artifacts/devpost-demo/thank-you.png \
-  --voiceover artifacts/devpost-demo/narration-en.aiff \
-  --output artifacts/devpost-demo/rsspresso-demo.mp4 \
-  --limit-seconds 175
-```
-
-No video was uploaded, and the Devpost entry remains a draft.
+No video was uploaded or published, and the Devpost entry remains a draft until separately authorized.

@@ -35,8 +35,25 @@ export async function handleChat(
     const candidates: ChatResponse['feeds'] = result.feeds
       .filter(feed => typeof feed.url === 'string')
       .map(feed => ({ title: String(feed.title || ''), url: feed.url, description: String(feed.description || ''), topics: feed.topics, verified: true, saved: true }));
-    const articles = await findChatArticles(candidates, [articleTopic], 10, /今日|本日|\btoday\b/i.test(message) ? timeZone : undefined);
-    return { response: chatMessage(articles.length ? 'articlesFound' : 'articlesMissing', language), action: 'articles', feeds: [], topics: [articleTopic], articles };
+    const today = /今日|本日|\btoday\b/i.test(message) ? timeZone : undefined;
+    let articles = await findChatArticles(candidates, [articleTopic], 10, today);
+    let topics = [articleTopic];
+    if (!articles.length) {
+      try {
+        const plan = await createChatPlan(message, language);
+        const alternative = plan.topics.find(topic => topic.toLowerCase() !== articleTopic.toLowerCase());
+        if (alternative) {
+          const fallback = await handleSearchCatalog(alternative, undefined, 12);
+          const feeds = fallback.feeds.filter(feed => typeof feed.url === 'string')
+            .map(feed => ({ title: String(feed.title || ''), url: feed.url, description: String(feed.description || ''), topics: feed.topics, verified: true, saved: true }));
+          articles = await findChatArticles(feeds, [alternative], 10, today);
+          topics = [alternative];
+        }
+      } catch {
+        // Keep the deterministic result when the model is unavailable.
+      }
+    }
+    return { response: chatMessage(articles.length ? 'articlesFound' : 'articlesMissing', language), action: 'articles', feeds: [], topics, articles };
   }
   const directUrl = extractUrl(message);
   if (directUrl) {

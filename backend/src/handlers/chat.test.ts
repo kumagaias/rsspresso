@@ -61,6 +61,15 @@ describe('chat discovery', () => {
     expect(handleSearchCatalog).toHaveBeenCalledWith('SRE', undefined, 12);
   });
 
+  it('uses the model to reinterpret an unsuccessful article query', async () => {
+    (handleSearchCatalog as jest.Mock).mockResolvedValue({ feeds: [{ url: 'https://example.com/feed', title: 'SRE', topics: ['SRE'] }] });
+    (findChatArticles as jest.Mock).mockResolvedValueOnce([]).mockResolvedValueOnce([{ title: 'Incident review', url: 'https://example.com/post', source: 'SRE', published: 1 }]);
+    (createChatPlan as jest.Mock).mockResolvedValue({ intent: 'articles', topics: ['SRE'], websiteUrls: [], reply: '' });
+    const result = await handleChat('SRE エンジニアが読む記事', 'ja');
+    expect(result.articles).toHaveLength(1);
+    expect(handleSearchCatalog).toHaveBeenLastCalledWith('SRE', undefined, 12);
+  });
+
   it('looks for verified sources when a topic is absent from the catalog', async () => {
     (createChatPlan as jest.Mock)
       .mockResolvedValueOnce({ intent: 'search', reply: 'Searching.', topics: ['SRE'], websiteUrls: [] })

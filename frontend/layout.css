@@ -78,25 +78,33 @@ nav a:hover {
   order: 4;
   width: 100%;
   margin-top: 2rem;
-  padding: clamp(1rem, 5vw, 4rem);
+  padding: 0;
   border-radius: var(--radius-lg);
   background: #ad957a url('/images/reading-desk.jpg') center / cover no-repeat;
 }
 
 .hero-right .hero-chat-container {
-  width: min(100%, 50rem);
+  width: 100%;
   margin-inline: auto;
-  background: rgba(251, 250, 242, 0.88);
-  backdrop-filter: blur(8px);
+  height: clamp(35rem, 70vh, 42rem);
+  background: transparent;
   box-shadow: var(--shadow-card);
 }
 
-.hero-right .hero-chat-messages {
-  background: rgba(229, 240, 229, 0.78);
+.hero-right .hero-chat-header {
+  min-height: 20%;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  background: linear-gradient(90deg, rgba(251, 250, 242, 0.92), rgba(251, 250, 242, 0.58) 56%, rgba(251, 250, 242, 0.12));
 }
 
-.hero-right .hero-chat-input {
-  background: rgba(251, 250, 242, 0.88);
+.hero-right .hero-chat-messages {
+  background: rgba(229, 240, 229, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.hero-right .hero-chat-input,
+.hero-right .hero-chat-hint {
+  background: rgba(251, 250, 242, 0.9);
 }
 
 .hero-title {
