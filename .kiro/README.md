@@ -34,7 +34,6 @@ Steering files provide context-specific guidance for Kiro AI agent.
 - System architecture changes
 - API design decisions
 - Database schema modifications
-- Deployment planning
 - Infrastructure changes
 
 **Activate**: Type `#rsspresso-architecture` in chat
@@ -49,6 +48,35 @@ Steering files provide context-specific guidance for Kiro AI agent.
 
 **Activate**: Type `#testing-rsspresso` in chat
 
+### `rsspresso-deployment.md`
+
+**When to use**: Include when:
+- Deploying to production or staging
+- Planning infrastructure changes
+- Creating deployment procedures
+- Rolling back deployments
+
+**Activate**: Type `#rsspresso-deployment` in chat
+
+### `rsspresso-troubleshooting.md`
+
+**When to use**: Include when:
+- Debugging production issues
+- Investigating errors
+- Performance problems
+- Configuration issues
+
+**Activate**: Type `#rsspresso-troubleshooting` in chat
+
+### `kiro-workflows.md`
+
+**When to use**: Include for:
+- Learning common development patterns
+- Following project workflows
+- Understanding task sequences
+
+**Activate**: Type `#kiro-workflows` in chat
+
 ---
 
 ## Hooks
@@ -60,6 +88,18 @@ Hooks are event-triggered prompts that guide Kiro's behavior.
 **Trigger**: Before every commit
 **Purpose**: Run tests and quality checks
 **Actions**: Execute `npm test` in backend/
+
+### `pre-push.md`
+
+**Trigger**: Before pushing to remote
+**Purpose**: Run comprehensive checks before sharing code
+**Actions**: Run tests, security audit, type check, build verification
+
+### `on-file-save.md`
+
+**Trigger**: When files are saved
+**Purpose**: Maintain code quality in real-time
+**Actions**: Auto-format, lint, run relevant tests
 
 ### `post-test.md`
 
