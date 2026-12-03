@@ -12,7 +12,7 @@ Continue the RSSpresso Devpost draft and create a truthful, approximately three-
 - Used 59 seconds of the homepage/catalog recording, a clean MCP settings recording with a blank email field, and a normalized 30 fps README/Kiro recording. The final MP4 is 175 seconds at 1920×1080/30 fps with H.264 video and AAC audio. Narration starts after the title card and ends during the closing card.
 - Reviewed title, homepage, catalog, MCP, Kiro README/specs, and thank-you frames. Verified media duration, codecs, audio sample rate, and non-zero voiceover level. No video was uploaded, published, or submitted.
 - Discarded intermediate renders after finding that automatic trims selected the wrong footage and that an irregular 1 fps WebM stalled the concatenation filter. The final build normalizes that short segment before assembly.
-- The Devpost entry remains a draft; do not submit it or upload the video without a new explicit request.
+- The Devpost entry remains a draft. The user later explicitly authorized public YouTube upload and adding its URL to the draft; neither is complete. No YouTube OAuth settings or connector were found in the workspace/environment, and Studio controls were not operable through the current browser automation session. The terms checkbox and final submission remain untouched.
 - Continued the Devpost form: saved the live demo URL and public GitHub URL in project details, then saved the additional info form with the user's supplied answers. Returned to the finalization page; the required public YouTube URL is still missing, and the rules/terms checkbox remains unchecked.
 
 ## Checks

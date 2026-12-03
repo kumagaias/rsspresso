@@ -50,5 +50,15 @@ tfplan
 *.bak
 *.tmp
 .env.test
-lambda.zip
 backend/data/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Build artifacts
+lambda.zip
+*.zip
