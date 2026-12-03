@@ -179,6 +179,7 @@ resource "aws_iam_role_policy" "lambda_dynamodb" {
       Effect = "Allow"
       Action = [
         "dynamodb:GetItem",
+        "dynamodb:BatchGetItem",
         "dynamodb:PutItem",
         "dynamodb:UpdateItem",
         "dynamodb:DeleteItem",

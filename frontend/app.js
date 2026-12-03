@@ -27,6 +27,13 @@ let catalogOffsets = [undefined];
 let catalogPage = 0;
 let catalogNext;
 let catalogRequest = 0;
+let catalogCount;
+
+function showCatalogPage() {
+  document.getElementById('catalog-page').textContent = Number.isInteger(catalogCount)
+    ? RsspressoI18n.t('pageTotal', { page: catalogPage + 1, pages: Math.max(1, Math.ceil(catalogCount / 12)), count: catalogCount })
+    : RsspressoI18n.t('page', { page: catalogPage + 1 });
+}
 
 async function loadCatalog(filters = {}, offset) {
   const request = ++catalogRequest;
@@ -55,7 +62,7 @@ async function loadCatalog(filters = {}, offset) {
     catalogNext = data.nextOffset;
     document.getElementById('catalog-prev').disabled = catalogPage === 0;
     document.getElementById('catalog-next').disabled = !catalogNext;
-    document.getElementById('catalog-page').textContent = RsspressoI18n.t('page', { page: catalogPage + 1 });
+    showCatalogPage();
 
     if (feeds.length === 0) {
       container.innerHTML = `<div class="loading">${escapeHtml(RsspressoI18n.t('noFeeds'))}</div>`;
@@ -91,7 +98,25 @@ function resetCatalog(filters) {
   catalogOffsets = [undefined];
   catalogPage = 0;
   catalogNext = undefined;
+  catalogCount = undefined;
+  loadCatalogCount(filters);
   loadCatalog(catalogFilters);
+}
+
+async function loadCatalogCount(filters) {
+  const params = new URLSearchParams();
+  if (filters.topic) params.set('topic', filters.topic);
+  if (filters.lang) params.set('lang', filters.lang);
+  params.set('status', filters.status || 'active');
+  const expected = JSON.stringify(filters);
+  try {
+    const response = await fetch(`${API_BASE}/v1/catalog/count?${params}`);
+    const data = await response.json();
+    if (response.ok && expected === JSON.stringify(catalogFilters) && Number.isInteger(data.count)) {
+      catalogCount = data.count;
+      showCatalogPage();
+    }
+  } catch { /* Keep the current page usable if the count is unavailable. */ }
 }
 
 document.getElementById('catalog-prev').addEventListener('click', () => {
@@ -154,6 +179,7 @@ function formatDate(timestamp) {
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
   loadCatalog();
+  loadCatalogCount(catalogFilters);
 
   // Smooth scrolling for anchor links
   document.querySelectorAll('a[href^="#"]').forEach((anchor) => {

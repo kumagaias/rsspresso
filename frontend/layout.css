@@ -62,14 +62,31 @@ nav a:hover {
 }
 
 .hero-container {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: start;
-  gap: clamp(2rem, 4vw, 4rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
 }
 
 .hero-left {
-  min-width: 0;
+  display: contents;
+}
+
+.hero-title { order: 1; }
+.hero-subtitle { order: 2; }
+.hero-actions { order: 3; }
+.hero-right {
+  order: 4;
+  width: 100%;
+  margin-top: 2rem;
+  padding: clamp(1rem, 5vw, 4rem);
+  border-radius: var(--radius-lg);
+  background: #ad957a url('/images/reading-desk.jpg') center / cover no-repeat;
+}
+
+.hero-right .hero-chat-container {
+  width: min(100%, 50rem);
+  margin-inline: auto;
+  box-shadow: var(--shadow-card);
 }
 
 .hero-title {
@@ -108,12 +125,13 @@ nav a:hover {
 }
 
 .hero-still {
-  width: min(100%, 24rem);
-  margin: 1.25rem 0 0;
+  width: min(100%, 36rem);
+  margin: 2rem 0 0;
 }
 
 .hero-still img {
   width: 100%;
+  height: auto;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-md);
   object-fit: cover;
@@ -230,26 +248,7 @@ footer p {
     gap: 2.25rem;
   }
 
-  .hero-container {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-  }
-
-  .hero-left {
-    display: contents;
-  }
-
-  .hero-title { order: 1; }
-  .hero-subtitle { order: 2; }
-  .hero-actions { order: 3; }
-  .hero-right {
-    order: 4;
-    width: 100%;
-    margin-top: 2rem;
-  }
   .hero-still {
-    order: 5;
     margin-top: 2rem;
   }
 }

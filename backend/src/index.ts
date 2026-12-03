@@ -16,6 +16,7 @@ import { handleChat } from './handlers/chat.js';
 import { handleMcp } from './handlers/mcp.js';
 import { FeedInputError, handlePublicAddFeed } from './handlers/discover.js';
 import { handleCatalogAPI, handleGraveyardAPI } from './handlers/catalog.js';
+import { countCatalog } from './handlers/catalog-count.js';
 import { ChatAiUnavailableError } from './lib/chat-ai.js';
 import { publicCognitoConfig, requireCognitoUser } from './lib/cognito.js';
 import { ApiKeyRotationConflictError, getUserProfile } from './lib/dynamodb.js';
@@ -113,6 +114,19 @@ export async function handler(
         status: status as 'active' | 'inactive' | 'all' | undefined,
       });
       return jsonResponse(event, 200, result, { 'Cache-Control': 'public, max-age=300' });
+    }
+
+    if (path === '/v1/catalog/count' && method === 'GET') {
+      const query = event.queryStringParameters || {};
+      const topic = query.topic?.trim();
+      if (topic && topic.length > 80) throw new HttpError('Topic is too long', 400);
+      if (query.lang && !['en', 'ja'].includes(query.lang)) throw new HttpError('Unsupported language', 400);
+      const status = query.status || 'active';
+      if (!['active', 'inactive', 'all'].includes(status)) throw new HttpError('Unsupported status', 400);
+      await applyRateLimit(event, 'catalog_count_ip', 60);
+      await applyScopedRateLimit('catalog_count_total', 'all', 1000);
+      const count = await countCatalog(topic, query.lang, status as 'active' | 'inactive' | 'all');
+      return jsonResponse(event, 200, { count }, { 'Cache-Control': 'no-store' });
     }
 
     if (path === '/v1/graveyard' && method === 'GET') {

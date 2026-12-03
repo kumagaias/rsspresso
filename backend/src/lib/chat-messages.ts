@@ -7,6 +7,8 @@ const messages = {
   discoverMissing: { en: 'I could not verify a feed. Try providing a publisher website URL.', ja: '有効なフィードを確認できませんでした。サイト URL を指定してみてください。' },
   askTopic: { en: 'Tell me a topic or website to explore for RSS feeds.', ja: '探したいトピックかウェブサイトのURLを教えてください。' },
   askFeed: { en: 'Tell me a topic or website to explore for RSS feeds.', ja: 'フィードについて、トピックかウェブサイトを教えてください。' },
+  articlesFound: { en: 'Here are recent articles from relevant sources. Open the original links to read them.', ja: '関連する情報源の最近の記事です。リンクから元記事を読めます。' },
+  articlesMissing: { en: 'I could not verify recent articles for that topic. Try naming a publisher or another topic.', ja: 'このトピックの最近の記事を確認できませんでした。情報源や別のキーワードを指定してみてください。' },
 } as const;
 
 export function chatMessage(key: keyof typeof messages, language: 'en' | 'ja'): string {

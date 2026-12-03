@@ -15,6 +15,7 @@ jest.mock('./handlers/chat.js', () => ({ handleChat: jest.fn() }));
 jest.mock('./handlers/mcp.js', () => ({}));
 jest.mock('./handlers/discover.js', () => ({ FeedInputError: class extends Error {} }));
 jest.mock('./handlers/catalog.js', () => ({}));
+jest.mock('./handlers/catalog-count.js', () => ({}));
 jest.mock('./lib/chat-ai.js', () => ({ ChatAiUnavailableError: class extends Error {} }));
 jest.mock('./lib/email-token.js', () => ({
   emailRateIdentity: jest.fn(() => 'email-hash'), normalizeEmail: jest.fn((value: unknown) => value),

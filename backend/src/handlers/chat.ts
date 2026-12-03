@@ -4,12 +4,13 @@ import { createChatPlan } from '../lib/chat-ai.js';
 import { handlePublicAddFeed } from './discover.js';
 import { consumeRateLimit } from '../lib/rateLimit.js';
 import { chatMessage } from '../lib/chat-messages.js';
+import { findChatArticles } from './chat-articles.js';
 
 const MAX_FEEDS = 6;
 
 export interface ChatResponse {
   response: string;
-  action: 'answer' | 'search' | 'discover';
+  action: 'answer' | 'search' | 'discover' | 'articles';
   feeds: Array<{
     title: string;
     url: string;
@@ -19,6 +20,7 @@ export interface ChatResponse {
     saved: boolean;
   }>;
   topics: string[];
+  articles?: Array<{ title: string; url: string; source: string; published: number | null }>;
 }
 
 export async function handleChat(
@@ -38,6 +40,11 @@ export async function handleChat(
 
   const plan = await createChatPlan(message, language);
   const topics = plan.topics;
+  if (plan.intent === 'articles') {
+    const candidates = await discoverAndVerify(plan.websiteUrls, topics);
+    const articles = await findChatArticles(candidates);
+    return { response: chatMessage(articles.length ? 'articlesFound' : 'articlesMissing', language), action: 'articles', feeds: [], topics, articles };
+  }
   const feeds = new Map<string, ChatResponse['feeds'][number]>();
   let foundOutsideCatalog = false;
 

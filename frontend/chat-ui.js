@@ -50,7 +50,7 @@ async function submitChat(event, chat) {
     if (!response.ok) throw new Error(RsspressoI18n.t('unavailable', {}, activeChatLanguage));
 
     typing.remove();
-    appendMessage(chat.messages, 'assistant', data.response || '', data.feeds || []);
+    appendMessage(chat.messages, 'assistant', data.response || '', data.feeds || [], data.articles || []);
   } catch {
     typing.remove();
     appendMessage(chat.messages, 'assistant', RsspressoI18n.t('unavailable', {}, activeChatLanguage));
@@ -61,7 +61,7 @@ async function submitChat(event, chat) {
   }
 }
 
-function appendMessage(container, role, text, feeds = []) {
+function appendMessage(container, role, text, feeds = [], articles = []) {
   const message = document.createElement('div');
   message.className = role === 'user' ? 'hero-message user' : 'hero-message assistant';
   if (container.id === 'chat-messages') {
@@ -81,6 +81,24 @@ function appendMessage(container, role, text, feeds = []) {
   for (const feed of feeds.slice(0, 6)) {
     const card = createFeedCard(feed);
     if (card) textBox.append(card);
+  }
+
+  for (const article of articles.slice(0, 10)) {
+    const url = safeHttpUrl(article.url);
+    if (!url || typeof article.title !== 'string') continue;
+    const card = document.createElement('article');
+    card.className = 'hero-feed-card';
+    const link = document.createElement('a');
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = article.title;
+    card.append(link);
+    const source = document.createElement('p');
+    source.className = 'feed-description';
+    source.textContent = [article.source, article.published ? new Date(article.published).toLocaleDateString(activeChatLanguage) : ''].filter(Boolean).join(' · ');
+    card.append(source);
+    textBox.append(card);
   }
 
   container.append(message);

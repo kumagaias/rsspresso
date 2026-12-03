@@ -61,3 +61,7 @@ Add Google-only Cognito login and controlled MCP token issuance, match chat repl
 - Assign Cognito's default managed-login style after the user pool and app client exist, then verify email sign-in and token issuance after a permitted deployment.
 - Notify existing anonymous token users that they must sign in and issue a new token.
 - Consider GitHub Actions after the Terraform state has a reviewed remote-state migration.
+
+- 2026-12-03: SES DKIM verification succeeded; enabled email-code token issuance and verified delivery and code redemption using the user-approved test address. Added a link to the originating site in the email.
+- Added catalog count and approximate page totals, a single-column hero with chat over the existing image, and moved the discovery explanation near the footer. Deployed the frontend and Lambda image; fixed missing DynamoDB BatchGetItem permission. Production count returned 1,051 active feeds.
+- Added an article intent and verified unit tests, but the production SRE article request returned no results. Investigate source selection and article retrieval before claiming it works. Terraform deployments were targeted; a full plan remains to be reviewed. No commits were made.

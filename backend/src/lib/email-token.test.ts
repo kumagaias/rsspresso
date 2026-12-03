@@ -37,6 +37,7 @@ test('stores a hash of the verification code and emails the code', async () => {
   expect(JSON.stringify(stored)).not.toContain(code);
   expect(JSON.stringify(stored)).not.toContain(email);
   expect(mail.Destination.ToAddresses).toEqual([email]);
+  expect(mail.Content.Simple.Body.Text.Data).toContain('https://rsspresso.kumagaias.com/#setup');
 });
 
 test('does not issue a token until the code has been verified', async () => {

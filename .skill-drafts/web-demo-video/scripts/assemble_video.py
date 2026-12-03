@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Place title/outro cards around a screen capture and add a local voice track."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+
+def probe_duration(path: Path, ffprobe: str) -> float:
+    result = subprocess.run(
+        [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "json", str(path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    duration = float(json.loads(result.stdout)["format"]["duration"])
+    if duration <= 0:
+        raise ValueError(f"could not read a positive duration from {path}")
+    return duration
+
+
+def video_filter(width: int, height: int, fps: int, duration: float | None = None) -> str:
+    filters = []
+    if duration is not None:
+        filters.append(f"trim=duration={duration:.3f}")
+    filters.extend(
+        [
+            "setpts=PTS-STARTPTS",
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease",
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black",
+            "setsar=1",
+            f"fps={fps}",
+            "format=yuv420p",
+        ]
+    )
+    return ",".join(filters)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--capture", required=True, type=Path)
+    parser.add_argument("--intro", required=True, type=Path)
+    parser.add_argument("--outro", required=True, type=Path)
+    parser.add_argument("--voiceover", required=True, type=Path, help="Local TTS audio file")
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--limit-seconds", type=float, default=175)
+    parser.add_argument("--intro-seconds", type=float, default=4)
+    parser.add_argument("--outro-seconds", type=float, default=4)
+    parser.add_argument("--width", type=int, default=1920)
+    parser.add_argument("--height", type=int, default=1080)
+    parser.add_argument("--fps", type=int, default=30)
+    args = parser.parse_args()
+
+    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        parser.error("ffmpeg and ffprobe must already be installed and available on PATH")
+    inputs = [args.capture, args.intro, args.outro, args.voiceover]
+    missing = [str(path) for path in inputs if not path.is_file()]
+    if missing:
+        parser.error("input file(s) not found: " + ", ".join(missing))
+    if args.output.exists():
+        parser.error(f"output already exists; choose a new path to avoid overwriting it: {args.output}")
+    if any(args.output.resolve() == path.resolve() for path in inputs):
+        parser.error("output path must differ from every input path")
+    if min(args.limit_seconds, args.intro_seconds, args.outro_seconds) <= 0 or args.fps <= 0:
+        parser.error("duration and frame-rate values must be positive")
+    if args.width < 320 or args.height < 180 or args.width % 2 or args.height % 2:
+        parser.error("output dimensions must be even and at least 320×180")
+    if args.limit_seconds <= args.intro_seconds + args.outro_seconds:
+        parser.error("the duration limit must leave time for the website capture")
+
+    try:
+        capture_duration = probe_duration(args.capture, ffprobe)
+        voice_duration = probe_duration(args.voiceover, ffprobe)
+    except (subprocess.CalledProcessError, KeyError, ValueError, json.JSONDecodeError) as error:
+        parser.error(f"could not inspect an input file: {error}")
+
+    available_capture = args.limit_seconds - args.intro_seconds - args.outro_seconds
+    main_duration = min(capture_duration, available_capture)
+    total_duration = args.intro_seconds + main_duration + args.outro_seconds
+    if voice_duration > total_duration:
+        parser.error(
+            f"voiceover is {voice_duration:.1f}s, longer than the {total_duration:.1f}s video; "
+            "shorten the narration or increase the limit"
+        )
+    if capture_duration > main_duration:
+        print(
+            f"Capture will be trimmed from {capture_duration:.1f}s to {main_duration:.1f}s to fit the limit.",
+            file=sys.stderr,
+        )
+
+    filter_graph = (
+        f"[0:v]{video_filter(args.width, args.height, args.fps)}[intro];"
+        f"[1:v]{video_filter(args.width, args.height, args.fps, main_duration)}[screen];"
+        f"[2:v]{video_filter(args.width, args.height, args.fps)}[outro];"
+        "[intro][screen][outro]concat=n=3:v=1:a=0[video];"
+        f"[3:a]aresample=48000,apad,atrim=duration={total_duration:.3f}[audio]"
+    )
+    command = [
+        ffmpeg,
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-loop",
+        "1",
+        "-framerate",
+        str(args.fps),
+        "-t",
+        f"{args.intro_seconds:.3f}",
+        "-i",
+        str(args.intro),
+        "-i",
+        str(args.capture),
+        "-loop",
+        "1",
+        "-framerate",
+        str(args.fps),
+        "-t",
+        f"{args.outro_seconds:.3f}",
+        "-i",
+        str(args.outro),
+        "-i",
+        str(args.voiceover),
+        "-filter_complex",
+        filter_graph,
+        "-map",
+        "[video]",
+        "-map",
+        "[audio]",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "medium",
+        "-crf",
+        "20",
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        str(args.fps),
+        "-c:a",
+        "aac",
+        "-b:a",
+        "160k",
+        "-movflags",
+        "+faststart",
+        "-t",
+        f"{total_duration:.3f}",
+        str(args.output),
+    ]
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(command, check=True)
+    final_duration = probe_duration(args.output, ffprobe)
+    if final_duration > args.limit_seconds + 0.1:
+        args.output.unlink(missing_ok=True)
+        parser.error(f"rendered video exceeded its limit ({final_duration:.2f}s)")
+    print(f"Created {args.output} ({final_duration:.1f}s)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
