@@ -27,14 +27,14 @@ RSS is convenient but dying due to challenges in discovering feeds, tracking bro
 
 ### 4. **Public Remote MCP** 🌐
 - No installation required
-- Email-based token issuance is being prepared
+- Self-service API tokens are available after email sign-in
 - Works with Kiro and Claude Desktop
 
 ## Quick Start
 
 ### For Users
 
-Self-service token issuance is not yet available. Once a token has been issued, add this configuration to `~/.kiro/settings/mcp.json`:
+Sign in at [My page](https://rsspresso.kumagaias.com/account) to view or issue your API token. Then add this configuration to `~/.kiro/settings/mcp.json`:
 ```json
 {
   "mcpServers": {
