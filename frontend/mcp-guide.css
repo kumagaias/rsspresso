@@ -1,0 +1,122 @@
+.setup-intro {
+  max-width: 68ch;
+  margin-bottom: 2rem;
+}
+
+.setup-intro > p:last-child {
+  color: var(--color-muted);
+}
+
+.mcp-tutorial {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(15rem, 0.95fr);
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2rem);
+  min-width: 0;
+  padding: clamp(0.9rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-muted);
+}
+
+.mcp-tutorial video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  background: #24221f;
+  object-fit: contain;
+}
+
+.mcp-tutorial-copy {
+  min-width: 0;
+}
+
+.mcp-tutorial-copy h2,
+.mcp-tutorial-copy h3 {
+  margin: 0.2rem 0 0.65rem;
+  font-size: clamp(1.2rem, 2.4vw, 1.7rem);
+  line-height: 1.2;
+}
+
+.mcp-tutorial-copy p {
+  color: var(--color-muted);
+}
+
+.mcp-tutorial-copy .mcp-tutorial-kicker {
+  margin: 0;
+  color: var(--color-brand-strong);
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.account-tutorial {
+  margin-bottom: 2rem;
+}
+
+.mcp-client-guide {
+  min-width: 0;
+  margin-top: 2rem;
+}
+
+.mcp-client-guide > h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1.2rem;
+}
+
+.mcp-client-guide > .section-subtitle {
+  margin-bottom: 1rem;
+  font-size: 0.95rem;
+}
+
+.mcp-tabs {
+  margin: 1rem 0;
+}
+
+.mcp-tabs [role="tab"] {
+  min-height: 46px;
+  padding-inline: 1rem;
+}
+
+.mcp-client-panel {
+  min-width: 0;
+  padding-top: 0.25rem;
+}
+
+.mcp-client-panel > p:first-child {
+  margin: 0 0 0.8rem;
+  color: var(--color-muted);
+}
+
+.mcp-client-panel h4 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.98rem;
+}
+
+.mcp-client-panel > p code {
+  overflow-wrap: anywhere;
+}
+
+.mcp-client-panel .terminal-command {
+  margin-bottom: 0.9rem;
+}
+
+.mcp-client-panel .config-code-block {
+  margin-bottom: 1rem;
+}
+
+.mcp-client-panel .config-code-block pre {
+  max-height: 18rem;
+}
+
+.mcp-client-panel [role="tabpanel"]:focus-visible {
+  outline-offset: 5px;
+}
+
+@media (max-width: 760px) {
+  .mcp-tutorial {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

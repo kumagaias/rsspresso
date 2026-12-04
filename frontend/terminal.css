@@ -97,3 +97,23 @@
 }
 .config-code-copy:focus-visible,
 .config-code-block pre:focus-visible { outline: 2px solid #a4e4c8; outline-offset: -3px; }
+
+.terminal-command pre code {
+  display: inline;
+  padding: 0;
+  overflow-wrap: normal;
+  background: transparent;
+  color: inherit;
+}
+
+.terminal-command .terminal-copy {
+  min-height: 44px;
+  border-radius: 0;
+  color: #f7f3e9;
+}
+
+.terminal-command .terminal-copy:hover:not(:disabled) {
+  background: #3b3832;
+  color: #fff;
+  transform: none;
+}

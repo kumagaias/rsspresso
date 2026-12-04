@@ -187,6 +187,21 @@ resource "aws_cloudfront_distribution" "main" {
   }
 
   # API behaviors (Lambda)
+  dynamic "ordered_cache_behavior" {
+    for_each = var.mcp_oauth_enabled ? ["/.well-known/oauth-protected-resource*"] : []
+    content {
+      path_pattern               = ordered_cache_behavior.value
+      target_origin_id           = "api"
+      viewer_protocol_policy     = "https-only"
+      allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = aws_cloudfront_cache_policy.api.id
+      origin_request_policy_id   = aws_cloudfront_origin_request_policy.api.id
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.cors.id
+    }
+  }
+
   ordered_cache_behavior {
     path_pattern           = "/mcp"
     target_origin_id       = "api"

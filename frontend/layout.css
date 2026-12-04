@@ -20,6 +20,21 @@ header {
   gap: 2rem;
 }
 
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.header-feed-count {
+  color: #a33d30;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .logo {
   display: inline-flex;
   align-items: center;
@@ -119,6 +134,16 @@ nav a:hover {
   text-wrap: balance;
 }
 
+/* Japanese full-width glyphs are substantially wider than the Latin ch unit. */
+:lang(ja) .hero-title {
+  max-width: 14em;
+  font-size: clamp(2.25rem, 4vw, 3.9rem);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+}
+
 .hero-subtitle {
   max-width: 38rem;
   margin: 0 0 1.4rem;
@@ -126,6 +151,12 @@ nav a:hover {
   font-size: clamp(1.05rem, 1.45vw, 1.2rem);
   line-height: 1.55;
   text-wrap: pretty;
+}
+
+:lang(ja) .hero-subtitle,
+:lang(ja) .hero-message-text {
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
 }
 
 .hero-actions {
@@ -285,6 +316,7 @@ footer p {
 
   nav {
     width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.65rem;
   }
@@ -300,6 +332,11 @@ footer p {
   .hero-title {
     max-width: 12ch;
     font-size: clamp(2.5rem, 12vw, 3.25rem);
+  }
+
+  :lang(ja) .hero-title {
+    max-width: 100%;
+    font-size: clamp(2rem, 8vw, 2.65rem);
   }
 
   .hero-still {

@@ -1,6 +1,14 @@
 terraform {
   required_version = ">= 1.0"
 
+  backend "s3" {
+    bucket       = "rsspresso-prd-tfstate"
+    key          = "rsspresso/prd/terraform.tfstate"
+    region       = "ap-northeast-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -239,7 +247,7 @@ resource "aws_lambda_function" "api" {
   # Reserved concurrency removed - minimum unreserved concurrency must be 10
 
   environment {
-    variables = {
+    variables = merge({
       DYNAMODB_TABLE         = aws_dynamodb_table.main.name
       STAGE                  = "prd"
       BEDROCK_REGION         = var.aws_region
@@ -249,7 +257,11 @@ resource "aws_lambda_function" "api" {
       COGNITO_CLIENT_ID      = var.cognito_login_enabled ? aws_cloudformation_stack.cognito_client[0].outputs["ClientId"] : ""
       COGNITO_BROKER_ENABLED = tostring(var.cognito_login_enabled)
       MAGIC_LOGIN_ENABLED    = tostring(var.magic_login_enabled)
-    }
+    }, var.mcp_oauth_enabled ? {
+      MCP_OAUTH_ENABLED  = "true"
+      MCP_OAUTH_RESOURCE = local.mcp_oauth_resource
+      MCP_OAUTH_SCOPE    = local.mcp_oauth_scope
+    } : {})
   }
 
   tags = {
@@ -272,7 +284,7 @@ resource "aws_lambda_function" "api_ecr" {
   architectures = ["x86_64"]
 
   environment {
-    variables = {
+    variables = merge({
       DYNAMODB_TABLE         = aws_dynamodb_table.main.name
       STAGE                  = "prd"
       BEDROCK_REGION         = var.aws_region
@@ -282,7 +294,11 @@ resource "aws_lambda_function" "api_ecr" {
       COGNITO_CLIENT_ID      = var.cognito_login_enabled ? aws_cloudformation_stack.cognito_client[0].outputs["ClientId"] : ""
       COGNITO_BROKER_ENABLED = tostring(var.cognito_login_enabled)
       MAGIC_LOGIN_ENABLED    = tostring(var.magic_login_enabled)
-    }
+    }, var.mcp_oauth_enabled ? {
+      MCP_OAUTH_ENABLED  = "true"
+      MCP_OAUTH_RESOURCE = local.mcp_oauth_resource
+      MCP_OAUTH_SCOPE    = local.mcp_oauth_scope
+    } : {})
   }
 
   depends_on = [aws_ecr_repository_policy.lambda]
