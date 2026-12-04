@@ -6,7 +6,7 @@ The current production functions use ZIP packages. A GitHub Actions workflow exi
 
 - Use the deployment workstation and AWS profile that own the current production Terraform state.
 - Docker, AWS CLI, Terraform, Node.js, and project versions are listed in `.tool-versions`.
-- `infra/environments/prd` currently has no remote Terraform backend configuration. Terraform therefore uses local state. The state and `terraform.tfvars` are ignored files and must not be copied into Git. Do not run Terraform from a fresh clone or CI until the existing state is safely available and selected.
+- Production state uses S3 bucket `rsspresso-prd-tfstate`, key `rsspresso/prd/terraform.tfstate`, in `ap-northeast-1`; workload and state bucket are owned by account `843925270284`. S3 versioning, encryption, public-access blocks, TLS-only policy and native lockfiles are enabled. Verify the selected AWS profile and bucket owner before Terraform operations. State and `terraform.tfvars` contain sensitive material and must not be copied into Git.
 - Review every Terraform plan before applying it. No deployment is performed by `make deploy-prd` or `make deploy-scheduler`.
 
 ## 1. Select and Check the AWS Account

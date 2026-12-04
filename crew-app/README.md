@@ -67,7 +67,7 @@ Review and trust the app, then enable `rsspresso-crew`.
 
 ## Usage
 
-Open any agent page from the RSSPresso Crew menu:
+Open RSSPresso Crew and choose a specialist. The app prepares an unsent chat draft for your review:
 - **Feed Rescue**: "Check health of feed X"
 - **Feed Curator**: "Find feeds about TypeScript development"
 - **Feed Monitor**: "Show me feeds that haven't updated in 30 days"
@@ -76,7 +76,7 @@ Open any agent page from the RSSPresso Crew menu:
 
 ## Architecture
 
-Each agent is specialized for specific tasks but shares the same rsspresso MCP tools. Agents coordinate through the shared catalog and can delegate to each other.
+Each agent is specialized for specific tasks and can use the same rsspresso MCP tools. Monitoring and analysis happen when requested in a chat; this app does not schedule checks or send automatic alerts.
 
 **Tool access:**
 - `check_feed_health` - Fetch feed and update health record
