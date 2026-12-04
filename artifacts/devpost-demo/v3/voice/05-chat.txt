@@ -1,0 +1,1 @@
+In chat, I ask the catalog for English DevOps feeds. RSSpresso returns source URLs and topic tags I can review before opening a feed. Kubernetes Blog is one example. Its card says “Added to index,” but this view doesn't tell us whether it was already stored or newly added.

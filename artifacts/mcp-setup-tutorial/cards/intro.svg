@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" font-family="Arial, Helvetica, sans-serif">
+  <rect width="1920" height="1080" fill="#0b1020"/>
+  <circle cx="1651" cy="216" r="324" fill="#6d55cc" opacity="0.13"/>
+  <rect x="172" y="162" width="124" height="8" rx="4" fill="#a99aff"/>
+  <text x="172" y="248" fill="#a99aff" font-size="24" font-weight="700" letter-spacing="3">MCP SETUP GUIDE</text>
+  <text x="172" y="388" fill="#f7f7fb" font-size="91" font-weight="650"><tspan x="172" dy="0">rsspresso</tspan></text>
+  <text x="172" y="590" fill="#c3c7d4" font-size="38" font-weight="650"><tspan x="172" dy="0">Connect RSSpresso to Kiro, Claude Code, or Codex via</tspan><tspan x="172" dy="48">MCP.</tspan></text>
+  <text x="172" y="907" fill="#a99aff" font-size="38" font-weight="600">https://rsspresso.kumagaias.com</text>
+  <text x="1747" y="1004" text-anchor="end" fill="#71798f" font-size="19">RSSPRESSO.KUMAGAIAS.COM</text>
+</svg>

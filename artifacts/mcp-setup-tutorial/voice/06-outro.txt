@@ -1,0 +1,1 @@
+Select a client tab below for exact commands and manual settings. Keep the token out of shell history and shared project files.

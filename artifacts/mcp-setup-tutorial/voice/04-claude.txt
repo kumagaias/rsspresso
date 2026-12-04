@@ -1,0 +1,1 @@
+For Claude Code, add RSSpresso at user scope. The CLI expands the variable, so protect your user settings file.

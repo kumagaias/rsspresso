@@ -1,0 +1,6 @@
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/mcp-setup-tutorial/segments/01-intro.mp4'
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/mcp-setup-tutorial/segments/02-token.mp4'
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/mcp-setup-tutorial/segments/03-kiro.mp4'
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/mcp-setup-tutorial/segments/04-claude.mp4'
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/mcp-setup-tutorial/segments/05-codex.mp4'
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/mcp-setup-tutorial/segments/06-outro.mp4'

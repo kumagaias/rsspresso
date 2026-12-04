@@ -1,0 +1,2 @@
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/devpost-demo/v3/segments/chat-live-silent.mp4'
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/devpost-demo/v3/segments/chat-results-detail-silent.mp4'

@@ -1,24 +1,29 @@
-# RSSpresso Devpost demo assets
+# RSSpresso demo assets
 
-## Current cut
+## Devpost v3
 
-`rsspresso-demo-v2.mp4` is the reviewed current cut. It runs for 80.366 seconds at 1920×1080/30 fps with H.264 video and AAC audio.
+`rsspresso-demo-v3.mp4` is the current demo cut: 178.8 seconds, 1920×1080, 30 fps, H.264/AAC. It uses an English neural voice generated with Amazon Polly and includes English captions in `rsspresso-demo-v3.en.vtt`.
 
-The sequence is a four-second title card, a Kiro workflow slide, the recovery animation, a trimmed live chat capture, an illustrative MCP CLI animation, an AWS architecture slide, and a four-second thank-you card. English narration was generated locally with macOS Samantha TTS; it starts after the title card.
+The sequence is the existing title card, problem and solution, animated feed recovery, a shared catalog overview, real chat footage, an illustrative MCP terminal sequence, the Kiro workflow, the AWS architecture, and the thank-you card. A small original ghost floats through the slides. The AWS diagram uses official AWS architecture icons and is explicitly labeled as a design, not a deployment claim.
 
-- `narration-v2.txt` and `narration-v2.aiff`: English narration and local TTS audio. The narration is 72.46 seconds; the assembler delays it by four seconds.
-- `recovery-flow-demo.mp4`: animated recovery flow based on `backend/src/handlers/health.ts`. The domain is a placeholder and no live recovery request is shown.
-- `render_recovery_animation.py`: source for the recovery animation.
-- `mcp-cli-demo.mp4` and `render_cli_animation.py`: moving CLI illustration. The public MCP initialize handshake was verified separately; the video does not show an authenticated search result or a token.
-- `run-mcp-demo.sh`: optional one-shot, read-only Codex MCP catalog query. It requires `RSSPRESSO_API_TOKEN` in the shell, uses an ephemeral config override, and does not print or save the token. The authenticated query was not run for this video.
-- `kiro-workflow.png`: summarizes the project's `.kiro/` requirements, design, tasks, steering files, and hooks.
-- `aws-architecture.png`: proposed design from the repository, not a deployment claim. It uses official AWS icons from `aws-icons/`, sourced from the [AWS Architecture Icons page](https://aws.amazon.com/architecture/icons/).
-- `title.png` and `thank-you.png`: opening and closing cards.
+- `v3/narration-v3.txt` and `v3/voice/`: English script and per-scene Polly audio.
+- `v3/assemble_v3.py`: source for the v3 motion cards, chat trim, captions, and assembly.
+- `recovery-flow-demo.mp4`: recovery animation based on `backend/src/handlers/health.ts`; it uses a placeholder publisher and makes no live recovery claim.
+- The chat footage is reused from the v2 capture. It shows the English DevOps catalog query and results. “Added to index” does not reveal whether a result was already stored or newly added, so the narration leaves that unresolved.
+- The terminal scene is a moving illustration of the Codex command, local configuration, and public MCP initialize handshake. It does not show an authenticated catalog response or a token value.
+- `kiro-workflow.png` summarizes `.kiro/` requirements, design, tasks, steering, and hooks.
+- `aws-architecture.png` is the documented project design and uses official icons from the [AWS Architecture Icons page](https://aws.amazon.com/architecture/icons/).
+- `title.png` and `thank-you.png` are the opening and closing cards.
 
-The live chat scene shows English DevOps feed results and their index status. The cards display “Added to index”; the UI does not distinguish records that were already present from records saved during discovery, so the video makes no claim about which happened. The captured clip was trimmed to begin at 19.5 seconds, removing the blank chat screen before the query while keeping the search and result display.
+The user will upload the MP4 to YouTube. No upload has been made.
 
-The YouTube upload is for the user to handle.
+## MCP setup tutorial
 
-## Previous cut
+The illustrated quick-start video is in `../mcp-setup-tutorial/mcp-setup-tutorial.mp4` and is copied to `../../frontend/mcp-setup-tutorial.mp4` for the site player. English Polly narration and English/Japanese captions are included. It shows token-safe examples for Kiro, Claude Code, and Codex; it is a template walkthrough, not a live connection test.
 
-`rsspresso-demo.mp4` is the earlier 175-second cut. The `web-demo-video` skill is installed at `~/.codex/skills/web-demo-video/` for future recordings.
+`scripts/render-mcp-tutorial.py` rebuilds the tutorial and its site assets from `../mcp-setup-tutorial/render_tutorial.py`. The Kiro, Claude Code, and Codex setup instructions on the home page are switchable tabs. The tutorial video is linked from My page. Production deployment is separate and has not been run.
+
+## Previous cuts
+
+- `rsspresso-demo-v2.mp4`: 80.366-second edited version, with real chat footage and illustrative MCP CLI animation.
+- `rsspresso-demo.mp4`: earlier 175-second cut.

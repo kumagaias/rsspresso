@@ -1,0 +1,1 @@
+Issue your API token from My page, then make it available as RSSPRESSO_API_TOKEN in the same environment where your client runs. This video never shows the token.

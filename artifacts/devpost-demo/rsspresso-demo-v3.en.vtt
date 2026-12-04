@@ -1,0 +1,154 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.888
+Meet RSSpresso: a small rescue station for the
+feeds you want to keep.
+
+00:00:04.508 --> 00:00:10.326
+RSS is still a calm, open way to follow
+independent publishers, but links can shift or
+vanish.
+
+00:00:10.326 --> 00:00:14.091
+A broken feed turns a favorite source into a
+dead end.
+
+00:00:14.091 --> 00:00:21.963
+RSSpresso treats that as a trail to investigate:
+discover real RSS or Atom feeds, check them,
+then keep the verified source within reach.
+
+00:00:21.963 --> 00:00:28.124
+The hard part is preserving trust: a candidate
+counts only after validation, not because its
+URL looks familiar.
+
+00:00:28.744 --> 00:00:33.528
+When an address fails, recovery doesn't guess
+once and call it done.
+
+00:00:33.528 --> 00:00:43.095
+It retries the original URL, looks for feeds at
+the publisher's site, checks common paths, tries
+the www variation, and tests HTTP or HTTPS.
+
+00:00:43.095 --> 00:00:47.082
+Each candidate must parse successfully before
+the replacement is recorded.
+
+00:00:47.082 --> 00:00:52.663
+This animation follows the code's decision path;
+no live publisher is being queried here.
+
+00:00:52.663 --> 00:00:57.447
+The order matters: retry what you know, then
+search progressively broader alternatives.
+
+00:00:57.447 --> 00:00:59.440
+No unverified link is saved.
+
+00:01:00.060 --> 00:01:04.265
+The shared catalog makes verified sources easy
+to browse by topic and language.
+
+00:01:04.265 --> 00:01:07.823
+Each card shows the publisher, feed address,
+tags, and current health.
+
+00:01:07.823 --> 00:01:12.029
+A community index means one good discovery can
+help the next person too.
+
+00:01:12.029 --> 00:01:17.851
+Filtering keeps a large list readable, while the
+source link leaves you in control of where to
+read.
+
+00:01:17.851 --> 00:01:22.380
+Here I'm checking a focused set of technology
+feeds before asking the chat assistant.
+
+00:01:23.000 --> 00:01:24.912
+In chat, I ask for English DevOps feeds.
+
+00:01:24.912 --> 00:01:29.929
+RSSpresso searches the existing catalog and
+returns candidate sources with URLs and topics,
+so I can inspect what the assistant found.
+
+00:01:29.929 --> 00:01:32.319
+The Kubernetes Blog card includes Kubernetes,
+DevOps, and cloud tags.
+
+00:01:32.319 --> 00:01:39.248
+The cards show their index status; this view
+doesn't tell us whether a result was already
+stored or added during discovery, so the video
+makes no claim about that.
+
+00:01:39.868 --> 00:01:44.658
+The terminal view shows how an agent can reach
+the same service over MCP.
+
+00:01:44.658 --> 00:01:49.448
+The command keeps the bearer token in an
+environment variable and hides its value.
+
+00:01:49.448 --> 00:01:56.633
+This is a labeled CLI illustration of
+configuration and the public initialize
+handshake; it does not show an authenticated
+catalog result.
+
+00:01:56.633 --> 00:01:59.028
+Listing a server confirms local configuration
+only.
+
+00:01:59.028 --> 00:02:03.818
+A successful authenticated call would require a
+valid credential, which we keep off camera.
+
+00:02:03.818 --> 00:02:07.924
+The actual steps on the site cover Kiro, Claude
+Code, and Codex.
+
+00:02:08.544 --> 00:02:11.718
+Kiro helped shape the project as it was built.
+
+00:02:11.718 --> 00:02:18.772
+Requirements capture the feed-recovery goals;
+the design describes the web app, MCP API, and
+data; tasks break implementation into
+checkpoints.
+
+00:02:18.772 --> 00:02:22.652
+Steering files and hooks keep project rules
+close to the work.
+
+00:02:22.652 --> 00:02:29.000
+That structure made it easier to turn a rough
+idea into reviewable steps and keep the behavior
+aligned.
+
+00:02:29.000 --> 00:02:32.880
+The Kiro workflow kept the work traceable from
+spec to implementation.
+
+00:02:33.500 --> 00:02:43.932
+The architecture slide summarizes the documented
+design: CloudFront routes traffic, S3 serves the
+static site, Lambda runs the API and MCP
+endpoint, and DynamoDB stores the catalog.
+
+00:02:43.932 --> 00:02:46.636
+The icons are official AWS architecture icons.
+
+00:02:46.636 --> 00:02:53.204
+This is a design view from the project files,
+not a claim that each component is deployed.
+
+00:02:53.824 --> 00:02:55.624
+Keep the sources worth keeping.
+
+00:02:55.624 --> 00:02:58.144
+Thanks for watching, and happy RSS hunting.

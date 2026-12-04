@@ -1,0 +1,4 @@
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/devpost-demo/v3/segments/cli-stage-1-silent.mp4'
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/devpost-demo/v3/segments/cli-stage-2-silent.mp4'
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/devpost-demo/v3/segments/cli-stage-3-silent.mp4'
+file '/Users/akihisakumagai/Work/rsspresso/artifacts/devpost-demo/v3/segments/cli-stage-4-silent.mp4'

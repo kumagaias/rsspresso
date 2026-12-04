@@ -1,0 +1,1 @@
+For Kiro, import the remote MCP configuration from the CLI. Approve the environment variable if Kiro asks.

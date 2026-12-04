@@ -1,0 +1,1 @@
+For Codex, register the URL and the token variable name. Then run codex mcp list to confirm the local entry. This is not an authentication test.

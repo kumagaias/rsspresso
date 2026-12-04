@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="280" viewBox="0 0 250 280">
+<defs><filter id="shadow" x="-40%" y="-30%" width="180%" height="180%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".35"/></filter></defs>
+<g filter="url(#shadow)"><path d="M125 24 C70 24 36 68 36 127 V225 C53 207 70 207 87 225 C103 243 120 243 137 225 C154 207 171 207 188 225 C205 243 222 243 239 225 V127 C239 68 190 24 125 24Z" transform="translate(-12 0)" fill="#fff4df" stroke="#ff914d" stroke-width="7" stroke-linejoin="round"/>
+<path d="M74 133 Q91 111 108 133 M144 133 Q161 111 178 133" fill="none" stroke="#111722" stroke-width="12" stroke-linecap="round"/>
+<path d="M106 161 Q126 181 146 161" fill="none" stroke="#b69bff" stroke-width="8" stroke-linecap="round"/>
+<path d="M83 196 Q124 215 167 196 L161 220 Q124 237 89 219Z" fill="#ff914d"/>
+<circle cx="51" cy="82" r="6" fill="#ff914d"/><circle cx="198" cy="76" r="5" fill="#b69bff"/></g></svg>

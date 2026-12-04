@@ -1,0 +1,1 @@
+The architecture slide summarizes the documented design: CloudFront routes traffic, S3 serves the static site, Lambda runs the API and MCP endpoint, and DynamoDB stores the catalog. The icons are official AWS architecture icons. This is a design view from the project files, not a claim that each component is deployed.

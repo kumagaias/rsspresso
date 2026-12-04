@@ -1,0 +1,48 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.304
+Connect RSSpresso to the client you already
+use: Kiro, Claude Code, or Codex.
+
+00:00:06.024 --> 00:00:13.957
+Issue your API token from My page, then make
+it available as RSSPRESSO_API_TOKEN in the
+same environment where your client runs.
+
+00:00:13.957 --> 00:00:16.224
+This video never shows the token.
+
+00:00:16.944 --> 00:00:21.010
+For Kiro, import the remote MCP
+configuration from the CLI.
+
+00:00:21.010 --> 00:00:23.856
+Approve the environment variable if Kiro
+asks.
+
+00:00:24.576 --> 00:00:27.699
+For Claude Code, add RSSpresso at user
+scope.
+
+00:00:27.699 --> 00:00:31.992
+The CLI expands the variable, so protect
+your user settings file.
+
+00:00:32.712 --> 00:00:36.349
+For Codex, register the URL and the token
+variable name.
+
+00:00:36.349 --> 00:00:39.986
+Then run codex mcp list to confirm the local
+entry.
+
+00:00:39.986 --> 00:00:42.168
+This is not an authentication test.
+
+00:00:42.888 --> 00:00:46.392
+Select a client tab below for exact commands
+and manual settings.
+
+00:00:46.392 --> 00:00:49.896
+Keep the token out of shell history and
+shared project files.

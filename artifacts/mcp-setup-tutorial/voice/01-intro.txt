@@ -1,0 +1,1 @@
+Connect RSSpresso to the client you already use: Kiro, Claude Code, or Codex.
