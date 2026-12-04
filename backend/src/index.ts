@@ -16,6 +16,7 @@ import {
 import { handleChat } from './handlers/chat.js';
 import { readChatProgress, saveChatProgress, validProgressId } from './lib/chat-progress.js';
 import { handleMcp } from './handlers/mcp.js';
+import { mcpOAuthSettings, mcpProtectedResourceMetadata } from './lib/mcp-oauth-config.js';
 import { FeedInputError, handlePublicAddFeed } from './handlers/discover.js';
 import { handleCatalogAPI, handleGraveyardAPI } from './handlers/catalog.js';
 import { countCatalog } from './handlers/catalog-count.js';
@@ -49,7 +50,13 @@ export async function handler(
   if (method === 'OPTIONS') return preflightResponse(event);
 
   try {
+    if ((path === '/.well-known/oauth-protected-resource' || path === '/.well-known/oauth-protected-resource/mcp') && method === 'GET') {
+      const settings = mcpOAuthSettings();
+      if (!settings) throw new HttpError('Not found', 404);
+      return jsonResponse(event, 200, mcpProtectedResourceMetadata(settings));
+    }
     if (path === '/mcp' && method === 'POST') return await handleMcp(event);
+    if (path === '/mcp' && method === 'GET') return jsonResponse(event, 405, { error: 'Streaming not supported' }, { Allow: 'POST' });
 
     if (path === '/v1/auth/config' && method === 'GET') {
       return jsonResponse(event, 200, {

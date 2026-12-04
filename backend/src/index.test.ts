@@ -218,3 +218,27 @@ describe('email verification endpoints', () => {
     expect(verifyEmailAndIssue).not.toHaveBeenCalled();
   });
 });
+
+describe('MCP OAuth metadata', () => {
+  afterEach(() => {
+    delete process.env.MCP_OAUTH_ENABLED;
+    delete process.env.MCP_OAUTH_RESOURCE;
+    delete process.env.MCP_OAUTH_SCOPE;
+    delete process.env.COGNITO_USER_POOL_ID;
+  });
+  const metadataRequest = { ...request, rawPath: '/.well-known/oauth-protected-resource/mcp', requestContext: { ...request.requestContext, http: { ...request.requestContext.http, method: 'GET' } } } as APIGatewayProxyEventV2;
+  test('is unavailable while OAuth is disabled', async () => {
+    delete process.env.MCP_OAUTH_ENABLED;
+    const response = await handler(metadataRequest) as { statusCode: number };
+    expect(response.statusCode).toBe(404);
+  });
+  test('advertises the resource and issuer only when configured', async () => {
+    process.env.MCP_OAUTH_ENABLED = 'true';
+    process.env.COGNITO_USER_POOL_ID = 'ap-northeast-1_Example';
+    process.env.MCP_OAUTH_RESOURCE = 'https://api.example.test/mcp';
+    process.env.MCP_OAUTH_SCOPE = 'https://api.example.test/mcp/access';
+    const response = await handler(metadataRequest) as { statusCode: number; body: string };
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body)).toMatchObject({ resource: 'https://api.example.test/mcp', authorization_servers: ['https://cognito-idp.ap-northeast-1.amazonaws.com/ap-northeast-1_Example'] });
+  });
+});

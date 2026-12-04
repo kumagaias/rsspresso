@@ -1,5 +1,7 @@
-import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
+import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { authenticate } from '../lib/auth.js';
+import { mcpOAuthSettings } from '../lib/mcp-oauth-config.js';
+import { authenticateOAuthToken } from '../lib/mcp-oauth-runtime.js';
 import { checkRateLimit, consumeRateLimit } from '../lib/rateLimit.js';
 import { getClientIp, jsonResponse, parseJsonBody, HttpError, headerValue } from '../lib/http.js';
 import {
@@ -122,23 +124,21 @@ export async function handleMcp(event: APIGatewayProxyEventV2): Promise<APIGatew
     throw new HttpError('Invalid JSON-RPC request', 400);
   }
 
-  if (body.method === 'initialize') {
-    return jsonResponse(event, 200, {
-      jsonrpc: '2.0',
-      id: body.id ?? null,
-      result: {
-        protocolVersion: '2024-11-05',
-        capabilities: { tools: {} },
-        serverInfo: { name: 'rsspresso', version: '1.0.0' },
-      },
-    });
-  }
+  const oauth = mcpOAuthSettings();
+  if (body.method === 'initialize' && !oauth) return initializeResponse(event, body);
 
   const authorization = headerValue(event.headers, 'authorization');
   const apiKey = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
-  if (!apiKey || apiKey.length > 256) return jsonResponse(event, 401, { error: 'Missing or invalid Authorization header' });
-  const userId = await authenticate(apiKey);
-  if (!userId) return jsonResponse(event, 401, { error: 'Invalid API key' });
+  let userId: string | null = null;
+  if (apiKey && apiKey.length <= 8192) {
+    if (oauth && apiKey.includes('.')) userId = await authenticateOAuthToken(apiKey, oauth);
+    else if (apiKey.length <= 256) userId = await authenticate(apiKey);
+  }
+  if (!userId) {
+    const headers: Record<string, string> = oauth ? { 'WWW-Authenticate': `Bearer resource_metadata="${oauth.metadataUrl}"` } : {};
+    return jsonResponse(event, 401, { error: 'Missing or invalid Authorization header' }, headers);
+  }
+  if (body.method === 'initialize') return initializeResponse(event, body);
 
   const rateLimit = await checkRateLimit(userId);
   const rateHeaders = {
@@ -152,6 +152,11 @@ export async function handleMcp(event: APIGatewayProxyEventV2): Promise<APIGatew
       id: body.id ?? null,
       error: { code: -32000, message: 'Rate limit exceeded. Try again later.' },
     }, { ...rateHeaders, 'Retry-After': String(Math.max(1, Math.ceil((rateLimit.resetAt - Date.now()) / 1000))) });
+  }
+
+  if (body.method === 'notifications/initialized' && body.id === undefined) {
+    const response = jsonResponse(event, 202, {}, rateHeaders) as APIGatewayProxyStructuredResultV2;
+    return { ...response, body: '' };
   }
 
   if (body.method === 'tools/list') {
@@ -240,6 +245,15 @@ async function handleToolCall(name: string, rawArgs: unknown, userId: string): P
 
 function objectSchema(properties: Record<string, unknown>, required: string[] = []) {
   return { type: 'object', properties, required, additionalProperties: false };
+}
+
+function initializeResponse(event: APIGatewayProxyEventV2, body: Record<string, unknown>): APIGatewayProxyResultV2 {
+  const params = isRecord(body.params) ? body.params : {};
+  const protocolVersion = params.protocolVersion === '2024-11-05' ? '2024-11-05' : '2025-03-26';
+  return jsonResponse(event, 200, {
+    jsonrpc: '2.0', id: body.id ?? null,
+    result: { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'rsspresso', version: '1.0.0' } },
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
